@@ -69,6 +69,7 @@ set(NETWORK_TEST_DIGRAPH_SOURCES
     src/remove_node.cpp
     src/subgraph.cpp
     src/schedule.cpp
+    src/spilled.cpp
     src/to_undirected.cpp
     src/weights.cpp
     src/topological_generations.cpp
