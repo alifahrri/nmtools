@@ -95,8 +95,21 @@ namespace nmtools::functional
             };
 
             auto stack_vtype = [](){
+                // DFS stack depth is bounded by the node count, never by
+                // max row length ; static_vector::push_back silently drops
+                // when full, so the bound must be n, not max arity
+                constexpr auto NUM_NODES = len_v<edges_t>;
                 constexpr auto MAX_NODES = max_len_v<edges_t>;
-                if constexpr (MAX_NODES > 0) {
+                if constexpr (NUM_NODES > 0) {
+                    using type = nmtools_static_vector<nm_size_t,NUM_NODES>;
+                    return as_value_v<type>;
+                } else if constexpr (NUM_NODES == 0) {
+                    // empty graph : nothing is ever pushed ; a real vector
+                    // type keeps the function constexpr-eligible on every
+                    // compiler (nmtools_list is not, under gcc < 13)
+                    using type = nmtools_static_vector<nm_size_t,0>;
+                    return as_value_v<type>;
+                } else if constexpr (MAX_NODES >= 0) {
                     using type = nmtools_static_vector<nm_size_t,MAX_NODES>;
                     return as_value_v<type>;
                 } else {
