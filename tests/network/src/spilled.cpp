@@ -168,6 +168,15 @@ TEST_CASE("spilled(case9)" * doctest::test_suite("transform::spilled"))
     SPILLED_SUBCASE( case9, edges_v_v, roots_rt );
 }
 
+// a*a with no roots still spills ; regression for the flag assignment
+// living inside the roots-counting loop
+TEST_CASE("spilled(case11)" * doctest::test_suite("transform::spilled"))
+{
+    SPILLED_SUBCASE( case11, edges, roots );
+    SPILLED_SUBCASE( case11, edges_v_v, roots_rt );
+    CONSTEXPR_SPILLED_SUBCASE( case11, edges, roots );
+}
+
 TEST_CASE("spilled_invariants" * doctest::test_suite("transform::spilled"))
 {
     SPILLED_INVARIANT_SUBCASE( case2, edges_v_v, roots_rt, 8 );
@@ -177,6 +186,7 @@ TEST_CASE("spilled_invariants" * doctest::test_suite("transform::spilled"))
     SPILLED_INVARIANT_SUBCASE( case7, edges_v_v, roots_rt, 1 );
     SPILLED_INVARIANT_SUBCASE( case8, edges_sv_sv, roots_rt, 3 );
     SPILLED_INVARIANT_SUBCASE( case9, edges_v_v, roots_rt, 1 );
+    SPILLED_INVARIANT_SUBCASE( case11, edges_v_v, roots_rt, 3 );
 }
 
 // root id out of range : constant calls fold to the SPILLED_INVALID fail

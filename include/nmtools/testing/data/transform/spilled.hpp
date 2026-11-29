@@ -139,6 +139,24 @@ NMTOOLS_TESTING_DECLARE_CASE(transform, spilled)
         constexpr inline auto spilled = meta::Nothing;
     }
 
+    // a*a with no roots at all ; needs come purely from consumer
+    // multiplicity : deg(a) = 2 + 0 spills. The expectation follows the
+    // documented whole-graph rule directly -- the reference pipeline cannot
+    // express an empty-roots call because its _spilled iterates the
+    // schedule (empty when nothing is rooted). Regression pin for the flag
+    // assignment ever living inside the roots-counting loop.
+    NMTOOLS_TESTING_DECLARE_ARGS(case11)
+    {
+        constexpr inline auto edges = nmtools_tuple{nmtools_tuple{2_ct, 2_ct}, nmtools_tuple{}, nmtools_tuple{}};
+        NMTOOLS_CAST_NETWORK(edges)
+        constexpr inline auto roots = nmtools_tuple{};
+        inline const auto roots_rt = nmtools_array<int,0>{};
+    }
+    NMTOOLS_TESTING_DECLARE_EXPECT(case11)
+    {
+        constexpr inline auto spilled = nmtools_array{ 1, 0, 0 };
+    }
+
 } // NMTOOLS_TESTING_DECLARE_CASE
 
 #endif // NMTOOLS_TESTING_DATA_TRANSFORM_SPILLED_HPP
