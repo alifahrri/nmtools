@@ -61,19 +61,13 @@ set(NETWORK_TEST_DIGRAPH_SOURCES
     src/interval_graph.cpp
     src/is_directed_acyclic_graph.cpp
     src/is_undirected.cpp
-    src/emit_stack.cpp
-    src/live_intervals.cpp
     src/out_degree.cpp
     src/out_edges.cpp
     src/predecessors.cpp
     src/remove_edge.cpp
     src/remove_node.cpp
     src/subgraph.cpp
-    src/schedule.cpp
-    src/spilled.cpp
-    src/stackify.cpp
     src/to_undirected.cpp
-    src/weights.cpp
     src/topological_generations.cpp
     src/topological_sort.cpp
 
