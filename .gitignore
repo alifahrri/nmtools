@@ -39,3 +39,4 @@ amdgpu-*
 logs*
 # Python
 .venv/
+scripts/

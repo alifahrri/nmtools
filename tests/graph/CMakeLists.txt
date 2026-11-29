@@ -82,6 +82,12 @@ set(GRAPH_TEST_GRAPH_SOURCES
 set(GRAPH_TEST_TRANSFORM_SOURCES
     transform/gvn.cpp
     transform/cse.cpp
+    transform/weights.cpp
+    transform/schedule.cpp
+    transform/spilled.cpp
+    transform/live_intervals.cpp
+    transform/emit_stack.cpp
+    transform/stackify.cpp
 )
 
 if (NMTOOLS_COMPUTE_GRAPH_TEST_ALL)
