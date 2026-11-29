@@ -37,7 +37,7 @@ namespace nmtools::functional
             }();
             decltype(auto) m_roots = [&](){
                 if constexpr (is_constant_index_array_v<roots_t>) {
-                    return to_value_v<edges_t>;
+                    return to_value_v<roots_t>;
                 } else {
                     return (roots);
                 }
@@ -51,7 +51,7 @@ namespace nmtools::functional
                 }
             }
 
-            for (const auto& r : roots) {
+            for (const auto& r : m_roots) {
                 if ((nm_size_t)r >= (nm_size_t)n) {
                     return return_t{meta::Nothing};
                 }
@@ -68,8 +68,9 @@ namespace nmtools::functional
                     if ((nm_size_t)r == (nm_size_t)i) {
                         deg += 1;
                     }
-                    at(result,i) = (deg > 1);
                 }
+
+                at(result,i) = (deg > 1);
             }
 
             return return_t {result};
