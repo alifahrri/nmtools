@@ -17,131 +17,144 @@ namespace nmtools::functional
         , [[maybe_unused]] const spilled_t& spilled
         , [[maybe_unused]] const roots_t& roots
     ) {
-        using result_t = resolve_optype_t<live_intervals_t,edges_t,position_t,spilled_t,roots_t>;
-        using namespace literals;
-
-        if constexpr (is_fail_v<result_t>) {
-            return result_t {};
-        } else if constexpr (is_constant_adjacency_list_v<edges_t>
-            && is_constant_index_array_v<position_t>
-            && is_constant_index_array_v<spilled_t>
-            && is_constant_index_array_v<roots_t>
+        if constexpr (is_maybe_v<edges_t>
+            || is_maybe_v<position_t>
+            || is_maybe_v<spilled_t>
+            || is_maybe_v<roots_t>
         ) {
-            // result_t is a
-            // tuple of three constant index arrays, not a maybe
-            return result_t {};
+            using result_t = decltype(live_intervals(unwrap(edges),unwrap(position),unwrap(spilled),unwrap(roots)));
+            using return_t = conditional_t<is_maybe_v<result_t>,result_t,nmtools_maybe<result_t>>;
+            return (has_value(edges) && has_value(position) && has_value(spilled) && has_value(roots)
+                ? return_t{live_intervals(unwrap(edges),unwrap(position),unwrap(spilled),unwrap(roots))}
+                : return_t{meta::Nothing}
+            );
         } else {
-            using return_t = nmtools_maybe<result_t>;
+            using result_t = resolve_optype_t<live_intervals_t,edges_t,position_t,spilled_t,roots_t>;
+            using namespace literals;
 
-            auto result = result_t {};
+            if constexpr (is_fail_v<result_t>) {
+                return result_t {};
+            } else if constexpr (is_constant_adjacency_list_v<edges_t>
+                && is_constant_index_array_v<position_t>
+                && is_constant_index_array_v<spilled_t>
+                && is_constant_index_array_v<roots_t>
+            ) {
+                // result_t is a
+                // tuple of three constant index arrays, not a maybe
+                return result_t {};
+            } else {
+                using return_t = nmtools_maybe<result_t>;
 
-            auto n = len(edges);
+                auto result = result_t {};
 
-            decltype(auto) m_edges = [&](){
-                if constexpr (is_tuple_v<edges_t> && (len_v<edges_t> == 0)) {
-                    // to_value_v on an empty tuple cannot know the caller
-                    // wanted adjacency rows ; hand it the row-array shape
-                    return nmtools_array<nmtools_static_vector<nm_index_t,0>,0>{};
-                } else if constexpr (is_constant_adjacency_list_v<edges_t>) {
-                    return to_value_v<edges_t>;
-                } else {
-                    return (edges);
-                }
-            }();
-            decltype(auto) m_roots = [&](){
-                if constexpr (is_tuple_v<roots_t> && (len_v<roots_t> == 0)) {
-                    return nmtools_array<nm_index_t,0>{};
-                } else if constexpr (is_constant_index_array_v<roots_t>) {
-                    return to_value_v<roots_t>;
-                } else {
-                    return (roots);
-                }
-            }();
+                auto n = len(edges);
 
-            auto& ids    = at(result,0_ct);
-            auto& starts = at(result,1_ct);
-            auto& ends   = at(result,2_ct);
+                decltype(auto) m_edges = [&](){
+                    if constexpr (is_tuple_v<edges_t> && (len_v<edges_t> == 0)) {
+                        // to_value_v on an empty tuple cannot know the caller
+                        // wanted adjacency rows ; hand it the row-array shape
+                        return nmtools_array<nmtools_static_vector<nm_index_t,0>,0>{};
+                    } else if constexpr (is_constant_adjacency_list_v<edges_t>) {
+                        return to_value_v<edges_t>;
+                    } else {
+                        return (edges);
+                    }
+                }();
+                decltype(auto) m_roots = [&](){
+                    if constexpr (is_tuple_v<roots_t> && (len_v<roots_t> == 0)) {
+                        return nmtools_array<nm_index_t,0>{};
+                    } else if constexpr (is_constant_index_array_v<roots_t>) {
+                        return to_value_v<roots_t>;
+                    } else {
+                        return (roots);
+                    }
+                }();
 
-            if (((nm_size_t)len(position) != n) || ((nm_size_t)len(spilled) != n)) {
-                return return_t{meta::Nothing};
-            }
+                auto& ids    = at(result,0_ct);
+                auto& starts = at(result,1_ct);
+                auto& ends   = at(result,2_ct);
 
-            for (nm_size_t i=0; i<(nm_size_t)n; i++) {
-                auto p_i = at(position,i);
-                if (((nm_size_t)p_i < (nm_size_t)0) || ((nm_size_t)p_i >= (nm_size_t)n)) {
+                if (((nm_size_t)len(position) != n) || ((nm_size_t)len(spilled) != n)) {
                     return return_t{meta::Nothing};
                 }
-                for (const auto& c : at(m_edges,i)) {
-                    if ((nm_size_t)c >= (nm_size_t)n) {
+
+                for (nm_size_t i=0; i<(nm_size_t)n; i++) {
+                    auto p_i = at(position,i);
+                    if (((nm_size_t)p_i < (nm_size_t)0) || ((nm_size_t)p_i >= (nm_size_t)n)) {
+                        return return_t{meta::Nothing};
+                    }
+                    for (const auto& c : at(m_edges,i)) {
+                        if ((nm_size_t)c >= (nm_size_t)n) {
+                            return return_t{meta::Nothing};
+                        }
+                    }
+                }
+
+                for (const auto& r : m_roots) {
+                    if ((nm_size_t)r >= (nm_size_t)n) {
                         return return_t{meta::Nothing};
                     }
                 }
+
+                auto atp_vtype = [](){
+                    [[maybe_unused]]
+                    constexpr auto MAX_LEN = max_len_v<edges_t>;
+                    constexpr auto LEN = len_v<edges_t>;
+                    if constexpr (LEN > 0) {
+                        using type = nmtools_array<nm_index_t,LEN>;
+                        return as_value_v<type>;
+                    } else if constexpr (MAX_LEN > 0) {
+                        using type = nmtools_static_vector<nm_index_t,MAX_LEN>;
+                        return as_value_v<type>;
+                    } else {
+                        // TODO: use small vector
+                        using type = nmtools_list<nm_index_t>;
+                        return as_value_v<type>;
+                    }
+                }();
+                using atp_t = type_t<decltype(atp_vtype)>;
+
+                auto atp = atp_t {};
+
+                if constexpr (is_resizable_v<atp_t>) {
+                    atp.resize(n);
+                }
+
+                for (nm_size_t i=0; i<(nm_size_t)n; i++) {
+                    at(atp,i) = -1;
+                }
+
+                for (nm_size_t i=0; i<(nm_size_t)n; i++) {
+                    auto p = at(position,i);
+                    if ((p < 0) || ((nm_size_t)p >= (nm_size_t)n)) {
+                        return return_t{meta::Nothing};
+                    }
+                    // check for collision
+                    if (at(atp,p) != -1) {
+                        return return_t{meta::Nothing};
+                    }
+                    at(atp,p) = i;
+                }
+
+                for (nm_size_t i=0; i<(nm_size_t)n; i++) {
+                    auto u = at(atp,i);
+                    if (!at(spilled,u)) {
+                        continue;
+                    }
+                    auto end = i;
+                    for (const auto& c : at(m_edges,u)) {
+                        end = ((nm_size_t)end > (nm_size_t)at(position,c) ? end : at(position,c));
+                    }
+                    if (index::contains(m_roots,i)) {
+                        end = (end > n ? end : n);
+                    }
+                    ids.push_back(u);
+                    starts.push_back(i);
+                    ends.push_back(end);
+                }
+
+                return return_t {result};
             }
-
-            for (const auto& r : m_roots) {
-                if ((nm_size_t)r >= (nm_size_t)n) {
-                    return return_t{meta::Nothing};
-                }
-            }
-
-            auto atp_vtype = [](){
-                [[maybe_unused]]
-                constexpr auto MAX_LEN = max_len_v<edges_t>;
-                constexpr auto LEN = len_v<edges_t>;
-                if constexpr (LEN > 0) {
-                    using type = nmtools_array<nm_index_t,LEN>;
-                    return as_value_v<type>;
-                } else if constexpr (MAX_LEN > 0) {
-                    using type = nmtools_static_vector<nm_index_t,MAX_LEN>;
-                    return as_value_v<type>;
-                } else {
-                    // TODO: use small vector
-                    using type = nmtools_list<nm_index_t>;
-                    return as_value_v<type>;
-                }
-            }();
-            using atp_t = type_t<decltype(atp_vtype)>;
-
-            auto atp = atp_t {};
-
-            if constexpr (is_resizable_v<atp_t>) {
-                atp.resize(n);
-            }
-
-            for (nm_size_t i=0; i<(nm_size_t)n; i++) {
-                at(atp,i) = -1;
-            }
-
-            for (nm_size_t i=0; i<(nm_size_t)n; i++) {
-                auto p = at(position,i);
-                if ((p < 0) || ((nm_size_t)p >= (nm_size_t)n)) {
-                    return return_t{meta::Nothing};
-                }
-                // check for collision
-                if (at(atp,p) != -1) {
-                    return return_t{meta::Nothing};
-                }
-                at(atp,p) = i;
-            }
-
-            for (nm_size_t i=0; i<(nm_size_t)n; i++) {
-                auto u = at(atp,i);
-                if (!at(spilled,u)) {
-                    continue;
-                }
-                auto end = i;
-                for (const auto& c : at(m_edges,u)) {
-                    end = ((nm_size_t)end > (nm_size_t)at(position,c) ? end : at(position,c));
-                }
-                if (index::contains(m_roots,i)) {
-                    end = (end > n ? end : n);
-                }
-                ids.push_back(u);
-                starts.push_back(i);
-                ends.push_back(end);
-            }
-
-            return return_t {result};
         }
     } // live_intervals
 } // namespace nmtools::functional

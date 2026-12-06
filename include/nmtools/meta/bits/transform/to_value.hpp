@@ -6,6 +6,7 @@
 #include "nmtools/meta/bits/traits/is_constant_adjacency_list.hpp"
 #include "nmtools/meta/bits/traits/is_clipped_integer.hpp"
 #include "nmtools/meta/bits/traits/is_mixed_index_array.hpp"
+#include "nmtools/meta/bits/traits/is_program.hpp"
 #include "nmtools/meta/bits/transform/promote_index.hpp"
 #include "nmtools/meta/bits/transform/clipped_max.hpp"
 #include "nmtools/meta/bits/transform/get_element_or_common_type.hpp"
@@ -73,7 +74,7 @@ namespace nmtools::meta
     template <template<typename...>typename tuple, typename...Ts>
     struct to_value<
         tuple<Ts...>
-        , enable_if_t< is_tuple_v<tuple<Ts...>>>
+        , enable_if_t< is_tuple_v<tuple<Ts...>> && !is_program_v<tuple<Ts...>>>
     > {
         using tuple_t = tuple<Ts...>;
 

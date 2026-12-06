@@ -1,8 +1,11 @@
 #ifndef NMTOOLS_TESTING_DATA_TRANSFORM_EMIT_STACK_HPP
 #define NMTOOLS_TESTING_DATA_TRANSFORM_EMIT_STACK_HPP
 
+#include "nmtools/core/stack.hpp"
 #include "nmtools/testing/testing.hpp"
 #include "nmtools/testing/network_cast.hpp"
+
+namespace stack = nmtools::stack;
 
 NMTOOLS_TESTING_DECLARE_CASE(transform, emit_stack)
 {
@@ -27,8 +30,11 @@ NMTOOLS_TESTING_DECLARE_CASE(transform, emit_stack)
     }
     NMTOOLS_TESTING_DECLARE_EXPECT(case1)
     {
-        constexpr inline auto opcodes = nmtools_array{ 0, 0, 0 };
-        constexpr inline auto operands = nmtools_array{ 0, 1, 2 };
+        constexpr inline auto program = nmtools_array{
+            stack::instruction_t{stack::op_code::OP , 0},
+            stack::instruction_t{stack::op_code::OP , 1},
+            stack::instruction_t{stack::op_code::OP , 2}
+        };
     }
 
     // diamond ; GET/SWAP pushes of the shared t1 (medium_02)
@@ -47,8 +53,21 @@ NMTOOLS_TESTING_DECLARE_CASE(transform, emit_stack)
     }
     NMTOOLS_TESTING_DECLARE_EXPECT(case2)
     {
-        constexpr inline auto opcodes = nmtools_array{ 0, 0, 0, 7, 0, 6, 1, 0, 0, 6, 1, 0, 0 };
-        constexpr inline auto operands = nmtools_array{ 0, 1, 4, 0, 2, 0, 0, 5, 3, 0, 0, 6, 7 };
+        constexpr inline auto program = nmtools_array{
+            stack::instruction_t{stack::op_code::OP , 0},
+            stack::instruction_t{stack::op_code::OP , 1},
+            stack::instruction_t{stack::op_code::OP , 4},
+            stack::instruction_t{stack::op_code::STORE , 0},
+            stack::instruction_t{stack::op_code::OP , 2},
+            stack::instruction_t{stack::op_code::GET , 0},
+            stack::instruction_t{stack::op_code::SWAP , 0},
+            stack::instruction_t{stack::op_code::OP , 5},
+            stack::instruction_t{stack::op_code::OP , 3},
+            stack::instruction_t{stack::op_code::GET , 0},
+            stack::instruction_t{stack::op_code::SWAP , 0},
+            stack::instruction_t{stack::op_code::OP , 6},
+            stack::instruction_t{stack::op_code::OP , 7}
+        };
     }
 
     // self-pairing twice ; both-stored GET pair (medium_03)
@@ -67,8 +86,19 @@ NMTOOLS_TESTING_DECLARE_CASE(transform, emit_stack)
     }
     NMTOOLS_TESTING_DECLARE_EXPECT(case3)
     {
-        constexpr inline auto opcodes = nmtools_array{ 0, 0, 0, 8, 6, 0, 0, 0, 8, 6, 0 };
-        constexpr inline auto operands = nmtools_array{ 0, 1, 3, 0, 0, 4, 2, 5, 0, 0, 6 };
+        constexpr inline auto program = nmtools_array{
+            stack::instruction_t{stack::op_code::OP , 0},
+            stack::instruction_t{stack::op_code::OP , 1},
+            stack::instruction_t{stack::op_code::OP , 3},
+            stack::instruction_t{stack::op_code::TEE , 0},
+            stack::instruction_t{stack::op_code::GET , 0},
+            stack::instruction_t{stack::op_code::OP , 4},
+            stack::instruction_t{stack::op_code::OP , 2},
+            stack::instruction_t{stack::op_code::OP , 5},
+            stack::instruction_t{stack::op_code::TEE , 0},
+            stack::instruction_t{stack::op_code::GET , 0},
+            stack::instruction_t{stack::op_code::OP , 6}
+        };
     }
 
     // clique ; explicit GET pairs, four slots (hard_01)
@@ -87,8 +117,37 @@ NMTOOLS_TESTING_DECLARE_CASE(transform, emit_stack)
     }
     NMTOOLS_TESTING_DECLARE_EXPECT(case4)
     {
-        constexpr inline auto opcodes = nmtools_array{ 0, 7, 0, 7, 6, 6, 0, 7, 0, 7, 6, 6, 0, 7, 6, 6, 0, 6, 6, 0, 7, 6, 6, 0, 0, 6, 6, 0, 0 };
-        constexpr inline auto operands = nmtools_array{ 0, 1, 1, 3, 1, 3, 3, 0, 2, 2, 3, 2, 4, 3, 0, 3, 6, 1, 2, 5, 1, 3, 1, 7, 9, 0, 1, 8, 10 };
+        constexpr inline auto program = nmtools_array{
+            stack::instruction_t{stack::op_code::OP , 0},
+            stack::instruction_t{stack::op_code::STORE , 1},
+            stack::instruction_t{stack::op_code::OP , 1},
+            stack::instruction_t{stack::op_code::STORE , 3},
+            stack::instruction_t{stack::op_code::GET , 1},
+            stack::instruction_t{stack::op_code::GET , 3},
+            stack::instruction_t{stack::op_code::OP , 3},
+            stack::instruction_t{stack::op_code::STORE , 0},
+            stack::instruction_t{stack::op_code::OP , 2},
+            stack::instruction_t{stack::op_code::STORE , 2},
+            stack::instruction_t{stack::op_code::GET , 3},
+            stack::instruction_t{stack::op_code::GET , 2},
+            stack::instruction_t{stack::op_code::OP , 4},
+            stack::instruction_t{stack::op_code::STORE , 3},
+            stack::instruction_t{stack::op_code::GET , 0},
+            stack::instruction_t{stack::op_code::GET , 3},
+            stack::instruction_t{stack::op_code::OP , 6},
+            stack::instruction_t{stack::op_code::GET , 1},
+            stack::instruction_t{stack::op_code::GET , 2},
+            stack::instruction_t{stack::op_code::OP , 5},
+            stack::instruction_t{stack::op_code::STORE , 1},
+            stack::instruction_t{stack::op_code::GET , 3},
+            stack::instruction_t{stack::op_code::GET , 1},
+            stack::instruction_t{stack::op_code::OP , 7},
+            stack::instruction_t{stack::op_code::OP , 9},
+            stack::instruction_t{stack::op_code::GET , 0},
+            stack::instruction_t{stack::op_code::GET , 1},
+            stack::instruction_t{stack::op_code::OP , 8},
+            stack::instruction_t{stack::op_code::OP , 10}
+        };
     }
 
     // multi-root ; TEE fusion and trailing root GET (hard_02)
@@ -107,8 +166,17 @@ NMTOOLS_TESTING_DECLARE_CASE(transform, emit_stack)
     }
     NMTOOLS_TESTING_DECLARE_EXPECT(case5)
     {
-        constexpr inline auto opcodes = nmtools_array{ 0, 0, 0, 8, 6, 0, 6, 0, 6 };
-        constexpr inline auto operands = nmtools_array{ 0, 1, 2, 0, 0, 3, 0, 4, 0 };
+        constexpr inline auto program = nmtools_array{
+            stack::instruction_t{stack::op_code::OP , 0},
+            stack::instruction_t{stack::op_code::OP , 1},
+            stack::instruction_t{stack::op_code::OP , 2},
+            stack::instruction_t{stack::op_code::TEE , 0},
+            stack::instruction_t{stack::op_code::GET , 0},
+            stack::instruction_t{stack::op_code::OP , 3},
+            stack::instruction_t{stack::op_code::GET , 0},
+            stack::instruction_t{stack::op_code::OP , 4},
+            stack::instruction_t{stack::op_code::GET , 0}
+        };
     }
 
     // isolated leaf root ; a single OP (case6 of stackify)
@@ -127,8 +195,9 @@ NMTOOLS_TESTING_DECLARE_CASE(transform, emit_stack)
     }
     NMTOOLS_TESTING_DECLARE_EXPECT(case6)
     {
-        constexpr inline auto opcodes = nmtools_array{ 0 };
-        constexpr inline auto operands = nmtools_array{ 0 };
+        constexpr inline auto program = nmtools_array{
+            stack::instruction_t{stack::op_code::OP , 0}
+        };
     }
 
     // non-commutative root with heavy rhs ; SWAP on the bare stack
@@ -147,8 +216,14 @@ NMTOOLS_TESTING_DECLARE_CASE(transform, emit_stack)
     }
     NMTOOLS_TESTING_DECLARE_EXPECT(case7)
     {
-        constexpr inline auto opcodes = nmtools_array{ 0, 0, 0, 0, 1, 0 };
-        constexpr inline auto operands = nmtools_array{ 0, 1, 3, 2, 0, 4 };
+        constexpr inline auto program = nmtools_array{
+            stack::instruction_t{stack::op_code::OP , 0},
+            stack::instruction_t{stack::op_code::OP , 1},
+            stack::instruction_t{stack::op_code::OP , 3},
+            stack::instruction_t{stack::op_code::OP , 2},
+            stack::instruction_t{stack::op_code::SWAP , 0},
+            stack::instruction_t{stack::op_code::OP , 4}
+        };
     }
 
     // root id out of range ; Nothing at runtime, EMIT_STACK_INVALID folded

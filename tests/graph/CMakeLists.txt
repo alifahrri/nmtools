@@ -86,7 +86,6 @@ set(GRAPH_TEST_TRANSFORM_SOURCES
     transform/schedule.cpp
     transform/spilled.cpp
     transform/live_intervals.cpp
-    transform/emit_stack.cpp
     transform/stackify.cpp
 )
 
