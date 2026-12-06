@@ -502,7 +502,6 @@ namespace nmtools::functional
         using input_type = input_t;
 
         attributes_type  attributes_  = {};
-        composition_type composition_ = {};
         input_type       input_       = {};
 
         static constexpr string_type kind_to_string(Kind kind)
@@ -544,7 +543,8 @@ namespace nmtools::functional
             , is_num_type is_num
             , Kind kind
             , Type dtype
-            , composition_type composition
+            // TODO: remove
+            , [[maybe_unused]] composition_type composition
             , Combinator combinator=Combinator::INVALID
             , nm_index_t combinator_args=-1
             , input_type input=input_type{})
@@ -560,7 +560,6 @@ namespace nmtools::functional
                 attrs["combinator_args"] = combinator_args;
                 return attrs;
             }())
-            , composition_{composition}
             , input_{input}
         {}
 
@@ -682,11 +681,6 @@ namespace nmtools::functional
             return string_to_type(str);
         }
 
-        constexpr decltype(auto) composition() const
-        {
-            return composition_;
-        }
-
         constexpr decltype(auto) combinator_type() const
         {
             auto type = Combinator::INVALID;
@@ -699,13 +693,6 @@ namespace nmtools::functional
         constexpr decltype(auto) combinator_args() const
         {
             return attributes_.at("combinator_args").integer;
-        }
-
-        /*************************************************/
-
-        constexpr decltype(auto) composition()
-        {
-            return (composition_);
         }
 
         /*************************************************/
@@ -903,11 +890,7 @@ namespace nmtools::functional
 
         constexpr auto is_composition() const noexcept
         {
-            if constexpr (is_none_v<composition_type>) {
-                return false;
-            } else {
-                return static_cast<bool>(composition().size());
-            }
+            return false;
         }
 
         constexpr auto is_buffer() const noexcept
@@ -967,44 +950,14 @@ namespace nmtools::functional
                 }
             }
 
-            if constexpr (is_same_v<
-                remove_cvref_t<decltype(composition_)>
-                , remove_cvref_t<decltype(other.composition_)>
-                >
-            ) {
-                this->composition() = other.composition();
-            }
             return *this;
         }
 
-        constexpr auto operator*(const Node& other) const
+        // TODO: remove
+        constexpr auto operator*(const Node&) const
         {
             // compose
             auto result = Node{};
-
-            // TODO: assert/throw
-            // assume not buffer, only comput/combinator/composition
-            
-            auto dst_size = 2;
-            dst_size += (is_composition() ? composition().size()-1 : 0);
-            dst_size += (other.is_composition() ? other.composition().size()-1 : 0);
-            result.composition().resize(dst_size);
-
-            auto idx = 0ul;
-            if (is_composition()) {
-                for (nm_size_t i=0; i<composition().size(); i++) {
-                    at(result.composition(),idx++) = at(composition(),i);
-                }
-            } else {
-                at(result.composition(),idx++) = *this;
-            }
-            if (other.is_composition()) {
-                for (nm_size_t i=0; i<other.composition().size(); i++) {
-                    at(result.composition(),idx++) = at(other.composition(),i);
-                }
-            } else {
-                at(result.composition(),idx++) = other;
-            }
         
             return result;
         }
@@ -1177,14 +1130,6 @@ namespace nmtools::functional
                     str += ")";
                 }
                 strs.push_back(str);
-            } else if (is_composition()) {
-                // composition_type maybe none, to avoid blowing up the recursion
-                if constexpr (!is_none_v<composition_type>) {
-                    for (nm_index_t i=1; i<(nm_index_t)composition().size(); i++) {
-                        strs.push_back(at(composition(),-i).to_string().front());
-                    }
-                    strs.push_back(composition().at(0).to_string().front());
-                }
             }
 
             return strs;

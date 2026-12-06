@@ -16,130 +16,139 @@ namespace nmtools::functional
         , [[maybe_unused]] const weights_t& weights
         , [[maybe_unused]] const roots_t& roots
     ) {
-        using result_t = resolve_optype_t<schedule_t,edges_t,weights_t,roots_t>;
-
-        if constexpr (is_fail_v<result_t>
-            || is_constant_index_array_v<result_t>
-        ) {
-            return result_t {};
+        if constexpr (is_maybe_v<edges_t> || is_maybe_v<weights_t> || is_maybe_v<roots_t>) {
+            using result_t = decltype(schedule(unwrap(edges),unwrap(weights),unwrap(roots)));
+            using return_t = conditional_t<is_maybe_v<result_t>,result_t,nmtools_maybe<result_t>>;
+            return (has_value(edges) && has_value(weights) && has_value(roots)
+                ? return_t{schedule(unwrap(edges),unwrap(weights),unwrap(roots))}
+                : return_t{meta::Nothing}
+            );
         } else {
-            using return_t = nmtools_maybe<result_t>;
+            using result_t = resolve_optype_t<schedule_t,edges_t,weights_t,roots_t>;
 
-            auto result = result_t {};
+            if constexpr (is_fail_v<result_t>
+                || is_constant_index_array_v<result_t>
+            ) {
+                return result_t {};
+            } else {
+                using return_t = nmtools_maybe<result_t>;
 
-            auto n = len(edges);
+                auto result = result_t {};
 
-            if ((nm_size_t)len(weights) != (nm_size_t)n) {
-                return return_t{meta::Nothing};
-            }
+                auto n = len(edges);
 
-            decltype(auto) m_edges = [&](){
-                if constexpr (is_constant_adjacency_list_v<edges_t>) {
-                    return to_value_v<edges_t>;
-                } else {
-                    return (edges);
+                if ((nm_size_t)len(weights) != (nm_size_t)n) {
+                    return return_t{meta::Nothing};
                 }
-            }();
 
-            for (const auto& neighbors : m_edges) {
-                for (const auto& neighbor : neighbors) {
-                    if ((nm_size_t)neighbor >= (nm_size_t)n) {
+                decltype(auto) m_edges = [&](){
+                    if constexpr (is_constant_adjacency_list_v<edges_t>) {
+                        return to_value_v<edges_t>;
+                    } else {
+                        return (edges);
+                    }
+                }();
+
+                for (const auto& neighbors : m_edges) {
+                    for (const auto& neighbor : neighbors) {
+                        if ((nm_size_t)neighbor >= (nm_size_t)n) {
+                            return return_t{meta::Nothing};
+                        }
+                    }
+                }
+
+                for (const auto& r : roots) {
+                    if ((nm_size_t)r >= (nm_size_t)n) {
                         return return_t{meta::Nothing};
                     }
                 }
-            }
 
-            for (const auto& r : roots) {
-                if ((nm_size_t)r >= (nm_size_t)n) {
-                    return return_t{meta::Nothing};
-                }
-            }
-
-            auto flag_vtype = [](){
-                [[maybe_unused]]
-                constexpr auto MAX_NODES = max_len_v<edges_t>;
-                constexpr auto NUM_NODES = len_v<edges_t>;
-                if constexpr (NUM_NODES > 0) {
-                    using type = nmtools_array<nm_bool_t,NUM_NODES>;
-                    return as_value_v<type>;
-                } else if constexpr (MAX_NODES >= 0) {
-                    using type = nmtools_static_vector<nm_bool_t,MAX_NODES>;
-                    return as_value_v<type>;
-                } else {
-                    // TODO: use small vector
-                    using type = nmtools_list<nm_bool_t>;
-                    return as_value_v<type>;
-                }
-            }();
-            using flag_t = type_t<decltype(flag_vtype)>;
-
-            auto seen = flag_t {};
-            if constexpr (is_resizable_v<flag_t>) {
-                seen.resize(n);
-            }
-            for (nm_size_t i=0; i<(nm_size_t)n; i++) {
-                at(seen,i) = false;
-            }
-
-            auto best_unvisited_child = [&](auto v){
-                nm_index_t best_w = -1;
-                nm_index_t best   = -1;
-                for (const auto& o : at(m_edges,v)) {
-                    auto w_o = at(weights,o);
-                    if (!at(seen,o) && ((nm_index_t)w_o > (nm_index_t)best_w)) {
-                        best_w = w_o;
-                        best = o;
-                    }
-                }
-                return best;
-            };
-
-            auto stack_vtype = [](){
-                // DFS stack depth is bounded by the node count, never by
-                // max row length ; static_vector::push_back silently drops
-                // when full, so the bound must be n, not max arity
-                constexpr auto NUM_NODES = len_v<edges_t>;
-                constexpr auto MAX_NODES = max_len_v<edges_t>;
-                if constexpr (NUM_NODES > 0) {
-                    using type = nmtools_static_vector<nm_size_t,NUM_NODES>;
-                    return as_value_v<type>;
-                } else if constexpr (NUM_NODES == 0) {
-                    // empty graph : nothing is ever pushed ; a real vector
-                    // type keeps the function constexpr-eligible on every
-                    // compiler (nmtools_list is not, under gcc < 13)
-                    using type = nmtools_static_vector<nm_size_t,0>;
-                    return as_value_v<type>;
-                } else if constexpr (MAX_NODES >= 0) {
-                    using type = nmtools_static_vector<nm_size_t,MAX_NODES>;
-                    return as_value_v<type>;
-                } else {
-                    // TODO: use small vector
-                    using type = nmtools_list<nm_size_t>;
-                    return as_value_v<type>;
-                }
-            }();
-            using stack_t = type_t<decltype(stack_vtype)>;
-            
-            for (const auto& r : roots) {
-                if (at(seen,r)) {
-                    continue;
-                }
-                auto stack = stack_t{};
-                stack.push_back(r);
-                at(seen,r) = true;
-                while (stack.size()) {
-                    auto v = stack.back();
-                    auto c = best_unvisited_child(v);
-                    if (c >= 0) {
-                        at(seen,c) = true;
-                        stack.push_back(c);
+                auto flag_vtype = [](){
+                    [[maybe_unused]]
+                    constexpr auto MAX_NODES = max_len_v<edges_t>;
+                    constexpr auto NUM_NODES = len_v<edges_t>;
+                    if constexpr (NUM_NODES > 0) {
+                        using type = nmtools_array<nm_bool_t,NUM_NODES>;
+                        return as_value_v<type>;
+                    } else if constexpr (MAX_NODES >= 0) {
+                        using type = nmtools_static_vector<nm_bool_t,MAX_NODES>;
+                        return as_value_v<type>;
                     } else {
-                        result.push_back(v);
-                        stack.pop_back();
+                        // TODO: use small vector
+                        using type = nmtools_list<nm_bool_t>;
+                        return as_value_v<type>;
+                    }
+                }();
+                using flag_t = type_t<decltype(flag_vtype)>;
+
+                auto seen = flag_t {};
+                if constexpr (is_resizable_v<flag_t>) {
+                    seen.resize(n);
+                }
+                for (nm_size_t i=0; i<(nm_size_t)n; i++) {
+                    at(seen,i) = false;
+                }
+
+                auto best_unvisited_child = [&](auto v){
+                    nm_index_t best_w = -1;
+                    nm_index_t best   = -1;
+                    for (const auto& o : at(m_edges,v)) {
+                        auto w_o = at(weights,o);
+                        if (!at(seen,o) && ((nm_index_t)w_o > (nm_index_t)best_w)) {
+                            best_w = w_o;
+                            best = o;
+                        }
+                    }
+                    return best;
+                };
+
+                auto stack_vtype = [](){
+                    // DFS stack depth is bounded by the node count, never by
+                    // max row length ; static_vector::push_back silently drops
+                    // when full, so the bound must be n, not max arity
+                    constexpr auto NUM_NODES = len_v<edges_t>;
+                    constexpr auto MAX_NODES = max_len_v<edges_t>;
+                    if constexpr (NUM_NODES > 0) {
+                        using type = nmtools_static_vector<nm_size_t,NUM_NODES>;
+                        return as_value_v<type>;
+                    } else if constexpr (NUM_NODES == 0) {
+                        // empty graph : nothing is ever pushed ; a real vector
+                        // type keeps the function constexpr-eligible on every
+                        // compiler (nmtools_list is not, under gcc < 13)
+                        using type = nmtools_static_vector<nm_size_t,0>;
+                        return as_value_v<type>;
+                    } else if constexpr (MAX_NODES >= 0) {
+                        using type = nmtools_static_vector<nm_size_t,MAX_NODES>;
+                        return as_value_v<type>;
+                    } else {
+                        // TODO: use small vector
+                        using type = nmtools_list<nm_size_t>;
+                        return as_value_v<type>;
+                    }
+                }();
+                using stack_t = type_t<decltype(stack_vtype)>;
+                
+                for (const auto& r : roots) {
+                    if (at(seen,r)) {
+                        continue;
+                    }
+                    auto stack = stack_t{};
+                    stack.push_back(r);
+                    at(seen,r) = true;
+                    while (stack.size()) {
+                        auto v = stack.back();
+                        auto c = best_unvisited_child(v);
+                        if (c >= 0) {
+                            at(seen,c) = true;
+                            stack.push_back(c);
+                        } else {
+                            result.push_back(v);
+                            stack.pop_back();
+                        }
                     }
                 }
+                return return_t {result};
             }
-            return return_t {result};
         }
     } // schedule
 } // namespace nmtools::functional

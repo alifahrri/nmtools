@@ -42,6 +42,36 @@ namespace nmtools::functional
             return graph;
         }
     }
+
+    /**
+     * @brief collect the buffers referenced by a computational graph , in
+     * node order .
+     *
+     * Buffer nodes hold their input as a pointer ( arrays ) or by value
+     * ( numbers ) ; both are passed through untouched , so every leaf of
+     * any structure built on top of the result still points at storage
+     * owned by the caller -- same model as graph eval . Consume results
+     * before the input arrays die .
+     *
+     * @param graph a computational graph ( see get_computational_graph )
+     * @return constexpr auto tuple of the graph's buffers , ordered by
+     * node id ; buffer nodes only , compute nodes contribute nothing
+     */
+    template <typename graph_t>
+    constexpr auto graph_buffers(const graph_t& graph)
+    {
+        constexpr auto N = len_v<remove_cvref_t<decltype(graph.node_attributes)>>;
+        return meta::template_reduce<N>([&](auto init, auto i){
+            constexpr auto I = decltype(i)::value;
+            auto& node = get<I>(graph.node_attributes);
+            using node_t = remove_cvref_t<decltype(node)>;
+            if constexpr (is_buffer_node_v<node_t>) {
+                return utility::tuple_append(init, node.input);
+            } else {
+                return init;
+            }
+        }, nmtools_tuple{});
+    }
 } // nmtools::functional
 
 namespace nmtools::meta

@@ -27,4 +27,9 @@ namespace nmtools::meta
     inline constexpr auto is_specialization_v = is_specialization<T,primary_template>::value;
 } // namespace nmtools::meta
 
+namespace nmtools
+{
+    using meta::is_specialization_v;
+}
+
 #endif // NMTOOLS_META_BITS_TRAITS_IS_SPECIALIZATION
