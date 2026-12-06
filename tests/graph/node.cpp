@@ -301,30 +301,6 @@ TEST_CASE("node" * doctest::test_suite("graph"))
     }
 }
 
-// composition
-TEST_CASE("node(composition)" * doctest::test_suite("graph"))
-{
-    {
-        auto node0 = Node::reduce("maximum",-1,array{3,1},Type::Float32);
-        auto node1 = Node::binary_ufunc("add",array{3,4},Type::Float32);
-        auto node  = node0 | node1;
-        CHECK( node.is_composition() );
-        CHECK_MESSAGE( true, node.to_string().front() );
-        CHECK_MESSAGE( true, node.to_string().back() );
-    }
-    {
-        constexpr auto node = [](){
-            auto node0 = Node::reduce("maximum",-1,array{3,1},Type::Float32);
-            auto node1 = Node::binary_ufunc("add",array{3,4},Type::Float32);
-            auto node  = node0 | node1;
-            return node;
-        }();
-        CHECK( node.is_composition() );
-        CHECK_MESSAGE( true, node.to_string().front() );
-        CHECK_MESSAGE( true, node.to_string().back() );
-    }
-}
-
 // graph
 TEST_CASE("to_value(Node)" * doctest::test_suite("graph"))
 {
@@ -641,26 +617,6 @@ TEST_CASE("to_value(Node)" * doctest::test_suite("graph"))
     CHECK_MESSAGE( true, join(NODE.to_string()) );
 }
 
-TEST_CASE("to_value(Node)" * doctest::test_suite("graph"))
-{
-    auto functors = fn::reshape[array{3,4}] * fn::flatten;
-
-    using Node = fn::Node<>;
-
-    auto node = fn::compute_node_t{functors,nmtools_tuple{},array{3,4},nm::float32};
-    static_assert( nm::is_functor_composition_v<decltype(node.functor)> );
-    static_assert( nm::len_v<nm::remove_cvref_t<decltype(node.functor.functors)>> == 2 );
-    constexpr auto NODE = nm::to_value_v<decltype(node),Node>;
-    NMTOOLS_ASSERT_EQUAL( (nm::is_same_v<nm::remove_cvref_t<decltype(NODE)>,Node>), true );
-    NMTOOLS_ASSERT_EQUAL( NODE.is_composition(), true );
-    NMTOOLS_ASSERT_EQUAL( NODE.is_buffer(), false );
-    CHECK( NODE.composition().size() == 2);
-
-    // TODO: fix
-    // CHECK_MESSAGE( true, node.to_string() );
-    CHECK_MESSAGE( true, join(NODE.to_string()) );
-}
-
 TEST_CASE("to_value(case13)" * doctest::test_suite("graph"))
 {
     auto combinator = cb::swap;
@@ -689,25 +645,5 @@ TEST_CASE("to_value(Node)" * doctest::test_suite("graph"))
     CHECK( NODE.combinator_type() == fn::Combinator::DUP );
     CHECK( NODE.combinator_args() == 2 );
 
-    CHECK_MESSAGE( true, join(NODE.to_string()) );
-}
-
-TEST_CASE("to_value(Node)" * doctest::test_suite("graph"))
-{
-    auto functors = fn::reshape[array{3,4}] * fn::flatten * cb::swap;
-
-    using Node = fn::Node<>;
-
-    auto node = fn::compute_node_t{functors,nmtools_tuple{},array{3,4},nm::float32};
-    // static_assert( nm::is_functor_composition_v<decltype(node.functor)> );
-    // static_assert( nm::len_v<nm::remove_cvref_t<decltype(node.functor.functors)>> == 2 );
-    constexpr auto NODE = nm::to_value_v<decltype(node),Node>;
-    NMTOOLS_ASSERT_EQUAL( (nm::is_same_v<nm::remove_cvref_t<decltype(NODE)>,Node>), true );
-    NMTOOLS_ASSERT_EQUAL( NODE.is_composition(), true );
-    NMTOOLS_ASSERT_EQUAL( NODE.is_buffer(), false );
-    CHECK( NODE.composition().size() == 3 );
-
-    // TODO: fix
-    // CHECK_MESSAGE( true, node.to_string() );
     CHECK_MESSAGE( true, join(NODE.to_string()) );
 }

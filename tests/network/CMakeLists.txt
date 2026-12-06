@@ -66,6 +66,7 @@ set(NETWORK_TEST_DIGRAPH_SOURCES
     src/predecessors.cpp
     src/remove_edge.cpp
     src/remove_node.cpp
+    src/reverse.cpp
     src/subgraph.cpp
     src/to_undirected.cpp
     src/topological_generations.cpp

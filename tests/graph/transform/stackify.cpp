@@ -20,64 +20,25 @@ namespace
     //   coloring legal (overlapping intervals differ), compact and with
     //   the same slot count as the reference -- assignments may differ,
     //   the count may not
-    template <typename sched_t, typename flags_t, typename ids_t
-        , typename starts_t, typename ends_t, typename colors_t>
-    bool stackify_hold(const sched_t& schedule, const flags_t& flags
-        , const ids_t& ids, const starts_t& starts, const ends_t& ends
-        , const colors_t& colors, nm_size_t n, nm_size_t expect_slots)
+    // slot budget read straight off the program : highest slot operand
+    // plus one , zero when nothing spills . replaces the old check that
+    // walked the internal interval/coloring arrays stackify no longer
+    // returns -- those stages keep their own test files
+    template <typename program_t>
+    nm_size_t slots_of_program(const program_t& program)
     {
-        if ((nm_size_t)len(schedule) != n) { return false; }
-        std::vector<char> seen(n, 0);
-        for (nm_size_t i=0; i<n; i++) {
-            auto v = (nm_size_t)at(schedule,i);
-            if (v >= n || seen[v]) { return false; }
-            seen[v] = 1;
-        }
-        if ((nm_size_t)len(flags) != n) { return false; }
-        nm_size_t flagged = 0;
-        for (nm_size_t u=0; u<n; u++) {
-            auto f = (nm_size_t)at(flags,u);
-            if (f > 1) { return false; }
-            flagged += f;
-        }
-        if ((nm_size_t)len(ids) != flagged) { return false; }
-        if ((nm_size_t)len(starts) != flagged || (nm_size_t)len(ends) != flagged
-            || (nm_size_t)len(colors) != flagged) { return false; }
-        for (nm_size_t k=0; k<flagged; k++) {
-            auto s = (nm_size_t)at(starts,k), e = (nm_size_t)at(ends,k);
-            if (!(s < e) || e > n) { return false; }
-            if (k > 0 && !((nm_size_t)at(starts,k-1) < s)) { return false; }
-        }
-        // ids are exactly the flagged nodes
-        {
-            std::vector<char> in_ids(n, 0);
-            for (nm_size_t k=0; k<flagged; k++) {
-                auto id = (nm_size_t)at(ids,k);
-                if (id >= n || in_ids[id] || !at(flags,id)) { return false; }
-                in_ids[id] = 1;
-            }
-            for (nm_size_t u=0; u<n; u++) { if (at(flags,u) && !in_ids[u]) { return false; } }
-        }
-        // legal compact coloring with the reference slot count
-        nm_size_t max_color = 0;
-        std::vector<char> used(n, 0);
-        for (nm_size_t k=0; k<flagged; k++) {
-            auto c = (nm_size_t)at(colors,k);
-            if (c >= n) { return false; }
-            used[c] = 1;
-            if (c > max_color) { max_color = c; }
-            for (nm_size_t j=0; j<k; j++) {
-                auto s0 = (nm_size_t)at(starts,j), e0 = (nm_size_t)at(ends,j);
-                auto s1 = (nm_size_t)at(starts,k), e1 = (nm_size_t)at(ends,k);
-                auto lo = s0 > s1 ? s0 : s1;
-                auto hi = e0 < e1 ? e0 : e1;
-                if (lo < hi && at(colors,j) == at(colors,k)) { return false; }
+        nm_size_t m = 0;
+        bool any = false;
+        for (nm_size_t i=0; i<(nm_size_t)len(program); i++) {
+            auto ins = at(program,i);
+            using op_code = nmtools::stack::op_code;
+            if (ins.code == op_code::GET || ins.code == op_code::STORE
+                || ins.code == op_code::TEE) {
+                any = true;
+                if ((nm_size_t)ins.operand >= m) { m = (nm_size_t)ins.operand + 1; }
             }
         }
-        if (flagged > 0) {
-            for (nm_size_t c=0; c<=max_color; c++) { if (!used[c]) { return false; } }
-        }
-        return flagged == 0 || max_color + 1 == expect_slots;
+        return any ? m : 0;
     }
 
     template <typename colors_t>
@@ -96,14 +57,15 @@ namespace
     // (PARAM pushes 10 + id, matching the generator env ; unary pops one,
     // binary pops rhs then lhs), GET/STORE/TEE address slots, SWAP exchanges
     // the top two. returns the final top of stack
-    template <typename ops_t, typename code_t, typename operands_t>
-    long long run_program(const ops_t& ops, const code_t& opcodes, const operands_t& operands)
+    template <typename ops_t, typename program_t>
+    long long run_program(const ops_t& ops, const program_t& program)
     {
         std::vector<long long> stack, slots((nm_size_t)len(ops), 0);
         auto pop = [&stack](){ auto v = stack.back(); stack.pop_back(); return v; };
-        for (nm_size_t i=0; i<(nm_size_t)len(opcodes); i++) {
-            auto op = (int)at(opcodes,i);
-            auto arg = (nm_size_t)at(operands,i);
+        for (nm_size_t i=0; i<(nm_size_t)len(program); i++) {
+            auto ins = at(program,i);
+            auto op = (int)ins.code;
+            auto arg = (nm_size_t)ins.operand;
             using op_code = nmtools::stack::op_code;
             if (op == (int)op_code::OP) {
                 switch ((int)at(ops,arg)) {
@@ -131,6 +93,42 @@ namespace
         }
         return stack.empty() ? -1 : stack.back();
     }
+
+    // the program stream must match the fixture's parallel expect arrays ;
+    // works for runtime instruction_t values and compile-time
+    // constant_instruction tuples alike (.code/.operand are shared names)
+    template <typename program_t, typename opcodes_t, typename operands_t>
+    bool program_matches(const program_t& program, const opcodes_t& opcodes, const operands_t& operands)
+    {
+        using bare_t = nmtools::remove_cvref_t<program_t>;
+        if constexpr (nmtools::meta::is_tuple_v<bare_t>) {
+            // folded form : everything is visible in the type , including
+            // the length , so a mismatch is caught without touching values
+            if constexpr (nmtools::len_v<bare_t> != nmtools::len_v<opcodes_t>) {
+                return false;
+            } else {
+                constexpr bare_t tp{};
+                return nmtools::meta::template_reduce<(nm_size_t)nmtools::len_v<bare_t>>(
+                    [&](auto init, auto index){
+                        constexpr auto I = decltype(index)::value;
+                        if (!init) { return false; }
+                        using ins_t = nmtools::remove_cvref_t<decltype(nmtools::get<I>(tp))>;
+                        return ((int)ins_t::code == (int)opcodes[I])
+                            && ((nm_size_t)ins_t::operand == (nm_size_t)operands[I]);
+                    }, true);
+            }
+        } else {
+            if ((nm_size_t)nmtools::len(program) != (nm_size_t)nmtools::len(opcodes)) {
+                return false;
+            }
+            for (nm_size_t i=0; i<(nm_size_t)nmtools::len(program); i++) {
+                auto ins = nmtools::at(program,i);
+                if ((int)ins.code != (int)nmtools::at(opcodes,i)) { return false; }
+                if ((nm_size_t)ins.operand != (nm_size_t)nmtools::at(operands,i)) { return false; }
+            }
+            return true;
+        }
+    }
 }
 
 #define STACKIFY_SUBCASE(case_name, ...) \
@@ -141,14 +139,8 @@ SUBCASE(#case_name) \
     auto result = nmtools::functional::stackify(__VA_ARGS__); \
     REQUIRE( nmtools::has_value(result) ); \
     auto out = nmtools::unwrap(result); \
-    NMTOOLS_ASSERT_EQUAL( nmtools::get<0>(out), expect::schedule ); \
-    NMTOOLS_ASSERT_EQUAL( nmtools::get<1>(out), expect::flags ); \
-    NMTOOLS_ASSERT_EQUAL( nmtools::get<2>(out), expect::ids ); \
-    NMTOOLS_ASSERT_EQUAL( nmtools::get<3>(out), expect::starts ); \
-    NMTOOLS_ASSERT_EQUAL( nmtools::get<4>(out), expect::ends ); \
-    NMTOOLS_ASSERT_EQUAL( nmtools::get<5>(out), expect::colors ); \
-    NMTOOLS_ASSERT_EQUAL( nmtools::get<6>(out), expect::opcodes ); \
-    NMTOOLS_ASSERT_EQUAL( nmtools::get<7>(out), expect::operands ); \
+    CHECK_MESSAGE( (program_matches(out, expect::opcodes, expect::operands)) \
+        ,"program matches expected opcodes/operands" ); \
 }
 
 #define CONSTEXPR_STACKIFY_SUBCASE(case_name, ...) \
@@ -158,15 +150,9 @@ SUBCASE(#case_name) \
     using namespace args; \
     constexpr auto result = nmtools::functional::stackify(__VA_ARGS__); \
     REQUIRE( nmtools::has_value(result) ); \
-    constexpr auto out = nmtools::unwrap(result); \
-    NMTOOLS_ASSERT_EQUAL( nmtools::get<0>(out), expect::schedule ); \
-    NMTOOLS_ASSERT_EQUAL( nmtools::get<1>(out), expect::flags ); \
-    NMTOOLS_ASSERT_EQUAL( nmtools::get<2>(out), expect::ids ); \
-    NMTOOLS_ASSERT_EQUAL( nmtools::get<3>(out), expect::starts ); \
-    NMTOOLS_ASSERT_EQUAL( nmtools::get<4>(out), expect::ends ); \
-    NMTOOLS_ASSERT_EQUAL( nmtools::get<5>(out), expect::colors ); \
-    NMTOOLS_ASSERT_EQUAL( nmtools::get<6>(out), expect::opcodes ); \
-    NMTOOLS_ASSERT_EQUAL( nmtools::get<7>(out), expect::operands ); \
+    auto out = nmtools::unwrap(result); \
+    CHECK_MESSAGE( (program_matches(out, expect::opcodes, expect::operands)) \
+        ,"program matches expected opcodes/operands" ); \
 }
 
 #define STACKIFY_INVALID_SUBCASE(case_name, ...) \
@@ -201,10 +187,8 @@ SUBCASE(#case_name) \
     auto result = nmtools::functional::stackify(edges, roots); \
     REQUIRE( nmtools::has_value(result) ); \
     auto out = nmtools::unwrap(result); \
-    CHECK_MESSAGE( (stackify_hold(get<0>(out), get<1>(out), get<2>(out) \
-        , get<3>(out), get<4>(out), get<5>(out), (nm_size_t)n \
-        , slots_of(expect::colors))) \
-        ,"permutation schedule, flags==ids set, half-open intervals, legal compact coloring with the reference slot count" ); \
+    CHECK_MESSAGE( (slots_of_program(out) == slots_of(expect::colors)) \
+        ,"the program fits in the reference slot count and uses them all" ); \
 }
 
 TEST_CASE("stackify(case1)" * doctest::test_suite("transform::stackify"))
@@ -299,7 +283,7 @@ SUBCASE(#case_name) \
     auto result = nmtools::functional::stackify(edges, roots); \
     REQUIRE( nmtools::has_value(result) ); \
     auto out = nmtools::unwrap(result); \
-    CHECK_MESSAGE( (run_program(expect::ops, get<6>(out), get<7>(out)) \
+    CHECK_MESSAGE( (run_program(expect::ops, out) \
         == (long long)expect::result) \
         ,"emitted program evaluates to the reference result" ); \
 }

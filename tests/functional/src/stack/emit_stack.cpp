@@ -3,6 +3,38 @@
 #include "nmtools/context/default.hpp"
 #include "nmtools/testing/doctest.hpp"
 
+
+namespace
+{
+    template <typename program_t, typename expect_t>
+    bool program_matches(const program_t& program, const expect_t& expect)
+    {
+        if constexpr (nmtools::is_tuple_v<program_t>) {
+            if ((nm_size_t)nmtools::len(program) != (nm_size_t)nmtools::len(expect)) {
+                return false;
+            }
+            constexpr auto N = nmtools::len_v<program_t>;
+            return nmtools::template_reduce<N>([&](auto init, auto i){
+                auto op = nmtools::at(program,i);
+                auto exp = nmtools::at(expect,i);
+                return init && (op == exp);
+            }, true);
+        } else {
+            if ((nm_size_t)nmtools::len(program) != (nm_size_t)nmtools::len(expect)) {
+                return false;
+            }
+            for (nm_size_t i=0; i<(nm_size_t)nmtools::len(program); i++) {
+                auto op = nmtools::at(program,i);
+                auto exp = nmtools::at(expect,i);
+                if (!(op == exp)) {
+                    return false;
+                }
+            }
+            return true;
+        }
+    }
+} // anonymous namespace
+
 #define EMIT_STACK_SUBCASE(case_name, ...) \
 SUBCASE(#case_name) \
 { \
@@ -11,8 +43,10 @@ SUBCASE(#case_name) \
     auto result = nmtools::functional::emit_stack(__VA_ARGS__); \
     REQUIRE( nmtools::has_value(result) ); \
     auto out = nmtools::unwrap(result); \
-    NMTOOLS_ASSERT_EQUAL( nmtools::get<0>(out), expect::opcodes ); \
-    NMTOOLS_ASSERT_EQUAL( nmtools::get<1>(out), expect::operands ); \
+    CHECK( nmtools::is_program_v<decltype(out)> ); \
+    CHECK_MESSAGE( (program_matches(out, expect::program)) \
+        , "\nactual  :\n" << nmtools::stack::disassemble(out) \
+        << "expected:\n" << nmtools::stack::disassemble(expect::program) ); \
 }
 
 #define CONSTEXPR_EMIT_STACK_SUBCASE(case_name, ...) \
@@ -23,8 +57,10 @@ SUBCASE(#case_name) \
     constexpr auto result = nmtools::functional::emit_stack(__VA_ARGS__); \
     REQUIRE( nmtools::has_value(result) ); \
     constexpr auto out = nmtools::unwrap(result); \
-    NMTOOLS_ASSERT_EQUAL( nmtools::get<0>(out), expect::opcodes ); \
-    NMTOOLS_ASSERT_EQUAL( nmtools::get<1>(out), expect::operands ); \
+    CHECK( nmtools::is_program_v<decltype(out)> ); \
+    CHECK_MESSAGE( (program_matches(out, expect::program)) \
+        , "\nactual  :\n" << nmtools::stack::disassemble(out) \
+        << "expected:\n" << nmtools::stack::disassemble(expect::program) ); \
 }
 
 #define EMIT_STACK_INVALID_SUBCASE(case_name, ...) \

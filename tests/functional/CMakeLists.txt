@@ -177,6 +177,10 @@ set(FUNCTIONAL_TEST_GRAPH_SOURCES
     src/combinator/swap.cpp
     src/combinator/dup.cpp
     src/combinator/composition.cpp
+
+    src/stack/op.cpp
+    src/stack/emit_stack.cpp
+    src/stack/stackify.cpp
 )
 
 set(FUNCTIONAL_TEST_MISC_SOURCES
