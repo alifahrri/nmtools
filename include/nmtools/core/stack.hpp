@@ -132,6 +132,13 @@ namespace nmtools::stack
     {
         static_assert( operand_t::value == 0 );
 
+        // always ct<0> ; present so every instruction exposes .operand
+        operand_t operand = {};
+
+        // opcode identity , shared name with instruction_t::code ; SWAP's
+        // operand is always 0 ( static_assert above ) so it carries none
+        static constexpr op_code code = op_code::SWAP;
+
         constexpr swap_t() {}
         constexpr swap_t(operand_t) {}
 
@@ -175,6 +182,8 @@ namespace nmtools::stack
     struct store_t : detail::typed_instruction_t
     {
         // TODO: check operand is constant index
+
+        static constexpr op_code code = op_code::STORE;
 
         operand_t operand = {};
 
@@ -239,6 +248,8 @@ namespace nmtools::stack
     {
         // TODO: check operand is constant index
 
+        static constexpr op_code code = op_code::GET;
+
         operand_t operand = {};
 
         constexpr get_t() {}
@@ -286,6 +297,8 @@ namespace nmtools::stack
     {
         operand_t operand = {};
 
+        static constexpr op_code code = op_code::TEE;
+
         constexpr tee_t() {}
         constexpr tee_t(operand_t) {}
 
@@ -332,6 +345,10 @@ namespace nmtools::stack
     struct op_t : detail::typed_instruction_t
     {
         // TODO: check operand is constant index
+
+        // TODO: op_t<tag::load_t,...> deserves its own LOAD opcode in the
+        // runtime dialect ; until then every op_t reports OP
+        static constexpr op_code code = op_code::OP;
 
         using fun_type = fun_t;
         using operand_type = operand_t;

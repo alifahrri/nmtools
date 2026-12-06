@@ -201,9 +201,11 @@ namespace nmtools::meta
                     return as_value_v<type>;
                 } else {
                     constexpr auto result = unwrap(m_result);
-                    // should already in typed instruction
-                    using type = decltype(result);
-                    return as_value_v<type>;
+                    // the inner call ran the pipeline at compile time and
+                    // reports a value stream ; encode it into the type so
+                    // the value boundary can carry the program ( a plain
+                    // result_t{} would ship an empty stream )
+                    return nmtools_encode_program_vtype(result);
                 }
             #endif
             } else {

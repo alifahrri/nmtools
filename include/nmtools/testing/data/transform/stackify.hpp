@@ -4,6 +4,8 @@
 #include "nmtools/testing/testing.hpp"
 #include "nmtools/testing/network_cast.hpp"
 
+namespace stack = nmtools::stack;
+
 NMTOOLS_TESTING_DECLARE_CASE(transform, stackify)
 {
     using nmtools_array;
@@ -21,14 +23,12 @@ NMTOOLS_TESTING_DECLARE_CASE(transform, stackify)
     }
     NMTOOLS_TESTING_DECLARE_EXPECT(case1)
     {
-        constexpr inline auto schedule = nmtools_array{ 0, 1, 2 };
-        constexpr inline auto flags = nmtools_array{ 0, 0, 0 };
-        constexpr inline auto ids = nmtools_array<int,0>{};
-        constexpr inline auto starts = nmtools_array<int,0>{};
-        constexpr inline auto ends = nmtools_array<int,0>{};
         constexpr inline auto colors = nmtools_array<int,0>{};
-        constexpr inline auto opcodes = nmtools_array{ 0, 0, 0 };
-        constexpr inline auto operands = nmtools_array{ 0, 1, 2 };
+        constexpr inline auto program = nmtools_array{
+            stack::instruction_t{stack::op_code::OP , 0},
+            stack::instruction_t{stack::op_code::OP , 1},
+            stack::instruction_t{stack::op_code::OP , 2}
+        };
         constexpr inline auto ops = nmtools_array{ 0, 0, 2 };
         constexpr inline auto result = -1; // param value = 10 + node id
     }
@@ -43,14 +43,22 @@ NMTOOLS_TESTING_DECLARE_CASE(transform, stackify)
     }
     NMTOOLS_TESTING_DECLARE_EXPECT(case2)
     {
-        constexpr inline auto schedule = nmtools_array{ 0, 1, 4, 2, 5, 3, 6, 7 };
-        constexpr inline auto flags = nmtools_array{ 0, 0, 0, 0, 1, 0, 0, 0 };
-        constexpr inline auto ids = nmtools_array{ 4 };
-        constexpr inline auto starts = nmtools_array{ 2 };
-        constexpr inline auto ends = nmtools_array{ 6 };
         constexpr inline auto colors = nmtools_array{ 0 };
-        constexpr inline auto opcodes = nmtools_array{ 0, 0, 0, 7, 0, 6, 1, 0, 0, 6, 1, 0, 0 };
-        constexpr inline auto operands = nmtools_array{ 0, 1, 4, 0, 2, 0, 0, 5, 3, 0, 0, 6, 7 };
+        constexpr inline auto program = nmtools_array{
+            stack::instruction_t{stack::op_code::OP , 0},
+            stack::instruction_t{stack::op_code::OP , 1},
+            stack::instruction_t{stack::op_code::OP , 4},
+            stack::instruction_t{stack::op_code::STORE , 0},
+            stack::instruction_t{stack::op_code::OP , 2},
+            stack::instruction_t{stack::op_code::GET , 0},
+            stack::instruction_t{stack::op_code::SWAP , 0},
+            stack::instruction_t{stack::op_code::OP , 5},
+            stack::instruction_t{stack::op_code::OP , 3},
+            stack::instruction_t{stack::op_code::GET , 0},
+            stack::instruction_t{stack::op_code::SWAP , 0},
+            stack::instruction_t{stack::op_code::OP , 6},
+            stack::instruction_t{stack::op_code::OP , 7}
+        };
         constexpr inline auto ops = nmtools_array{ 0, 0, 0, 0, 1, 3, 1, 2 };
         constexpr inline auto result = 218; // param value = 10 + node id
     }
@@ -65,14 +73,20 @@ NMTOOLS_TESTING_DECLARE_CASE(transform, stackify)
     }
     NMTOOLS_TESTING_DECLARE_EXPECT(case3)
     {
-        constexpr inline auto schedule = nmtools_array{ 0, 1, 3, 4, 2, 5, 6 };
-        constexpr inline auto flags = nmtools_array{ 0, 0, 0, 1, 0, 1, 0 };
-        constexpr inline auto ids = nmtools_array{ 3, 5 };
-        constexpr inline auto starts = nmtools_array{ 2, 5 };
-        constexpr inline auto ends = nmtools_array{ 3, 6 };
         constexpr inline auto colors = nmtools_array{ 0, 0 };
-        constexpr inline auto opcodes = nmtools_array{ 0, 0, 0, 8, 6, 0, 0, 0, 8, 6, 0 };
-        constexpr inline auto operands = nmtools_array{ 0, 1, 3, 0, 0, 4, 2, 5, 0, 0, 6 };
+        constexpr inline auto program = nmtools_array{
+            stack::instruction_t{stack::op_code::OP , 0},
+            stack::instruction_t{stack::op_code::OP , 1},
+            stack::instruction_t{stack::op_code::OP , 3},
+            stack::instruction_t{stack::op_code::TEE , 0},
+            stack::instruction_t{stack::op_code::GET , 0},
+            stack::instruction_t{stack::op_code::OP , 4},
+            stack::instruction_t{stack::op_code::OP , 2},
+            stack::instruction_t{stack::op_code::OP , 5},
+            stack::instruction_t{stack::op_code::TEE , 0},
+            stack::instruction_t{stack::op_code::GET , 0},
+            stack::instruction_t{stack::op_code::OP , 6}
+        };
         constexpr inline auto ops = nmtools_array{ 0, 0, 0, 1, 3, 2, 1 };
         constexpr inline auto result = 858; // param value = 10 + node id
     }
@@ -87,14 +101,38 @@ NMTOOLS_TESTING_DECLARE_CASE(transform, stackify)
     }
     NMTOOLS_TESTING_DECLARE_EXPECT(case4)
     {
-        constexpr inline auto schedule = nmtools_array{ 0, 1, 3, 2, 4, 6, 5, 7, 9, 8, 10 };
-        constexpr inline auto flags = nmtools_array{ 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0 };
-        constexpr inline auto ids = nmtools_array{ 0, 1, 3, 2, 4, 5 };
-        constexpr inline auto starts = nmtools_array{ 0, 1, 2, 3, 4, 6 };
-        constexpr inline auto ends = nmtools_array{ 6, 4, 9, 6, 7, 9 };
         constexpr inline auto colors = nmtools_array{ 1, 3, 0, 2, 3, 1 };
-        constexpr inline auto opcodes = nmtools_array{ 0, 7, 0, 7, 6, 6, 0, 7, 0, 7, 6, 6, 0, 7, 6, 6, 0, 6, 6, 0, 7, 6, 6, 0, 0, 6, 6, 0, 0 };
-        constexpr inline auto operands = nmtools_array{ 0, 1, 1, 3, 1, 3, 3, 0, 2, 2, 3, 2, 4, 3, 0, 3, 6, 1, 2, 5, 1, 3, 1, 7, 9, 0, 1, 8, 10 };
+        constexpr inline auto program = nmtools_array{
+            stack::instruction_t{stack::op_code::OP , 0},
+            stack::instruction_t{stack::op_code::STORE , 1},
+            stack::instruction_t{stack::op_code::OP , 1},
+            stack::instruction_t{stack::op_code::STORE , 3},
+            stack::instruction_t{stack::op_code::GET , 1},
+            stack::instruction_t{stack::op_code::GET , 3},
+            stack::instruction_t{stack::op_code::OP , 3},
+            stack::instruction_t{stack::op_code::STORE , 0},
+            stack::instruction_t{stack::op_code::OP , 2},
+            stack::instruction_t{stack::op_code::STORE , 2},
+            stack::instruction_t{stack::op_code::GET , 3},
+            stack::instruction_t{stack::op_code::GET , 2},
+            stack::instruction_t{stack::op_code::OP , 4},
+            stack::instruction_t{stack::op_code::STORE , 3},
+            stack::instruction_t{stack::op_code::GET , 0},
+            stack::instruction_t{stack::op_code::GET , 3},
+            stack::instruction_t{stack::op_code::OP , 6},
+            stack::instruction_t{stack::op_code::GET , 1},
+            stack::instruction_t{stack::op_code::GET , 2},
+            stack::instruction_t{stack::op_code::OP , 5},
+            stack::instruction_t{stack::op_code::STORE , 1},
+            stack::instruction_t{stack::op_code::GET , 3},
+            stack::instruction_t{stack::op_code::GET , 1},
+            stack::instruction_t{stack::op_code::OP , 7},
+            stack::instruction_t{stack::op_code::OP , 9},
+            stack::instruction_t{stack::op_code::GET , 0},
+            stack::instruction_t{stack::op_code::GET , 1},
+            stack::instruction_t{stack::op_code::OP , 8},
+            stack::instruction_t{stack::op_code::OP , 10}
+        };
         constexpr inline auto ops = nmtools_array{ 0, 0, 0, 1, 3, 2, 1, 1, 1, 3, 2 };
         constexpr inline auto result = 19871; // param value = 10 + node id
     }
@@ -109,14 +147,18 @@ NMTOOLS_TESTING_DECLARE_CASE(transform, stackify)
     }
     NMTOOLS_TESTING_DECLARE_EXPECT(case5)
     {
-        constexpr inline auto schedule = nmtools_array{ 0, 1, 2, 3, 4 };
-        constexpr inline auto flags = nmtools_array{ 0, 0, 1, 0, 0 };
-        constexpr inline auto ids = nmtools_array{ 2 };
-        constexpr inline auto starts = nmtools_array{ 2 };
-        constexpr inline auto ends = nmtools_array{ 5 };
         constexpr inline auto colors = nmtools_array{ 0 };
-        constexpr inline auto opcodes = nmtools_array{ 0, 0, 0, 8, 6, 0, 6, 0, 6 };
-        constexpr inline auto operands = nmtools_array{ 0, 1, 2, 0, 0, 3, 0, 4, 0 };
+        constexpr inline auto program = nmtools_array{
+            stack::instruction_t{stack::op_code::OP , 0},
+            stack::instruction_t{stack::op_code::OP , 1},
+            stack::instruction_t{stack::op_code::OP , 2},
+            stack::instruction_t{stack::op_code::TEE , 0},
+            stack::instruction_t{stack::op_code::GET , 0},
+            stack::instruction_t{stack::op_code::OP , 3},
+            stack::instruction_t{stack::op_code::GET , 0},
+            stack::instruction_t{stack::op_code::OP , 4},
+            stack::instruction_t{stack::op_code::GET , 0}
+        };
         constexpr inline auto ops = nmtools_array{ 0, 0, 1, 3, 2 };
         constexpr inline auto result = 21; // param value = 10 + node id
     }
@@ -131,14 +173,10 @@ NMTOOLS_TESTING_DECLARE_CASE(transform, stackify)
     }
     NMTOOLS_TESTING_DECLARE_EXPECT(case6)
     {
-        constexpr inline auto schedule = nmtools_array{ 0 };
-        constexpr inline auto flags = nmtools_array{ 0 };
-        constexpr inline auto ids = nmtools_array<int,0>{};
-        constexpr inline auto starts = nmtools_array<int,0>{};
-        constexpr inline auto ends = nmtools_array<int,0>{};
         constexpr inline auto colors = nmtools_array<int,0>{};
-        constexpr inline auto opcodes = nmtools_array{ 0 };
-        constexpr inline auto operands = nmtools_array{ 0 };
+        constexpr inline auto program = nmtools_array{
+            stack::instruction_t{stack::op_code::OP , 0}
+        };
         constexpr inline auto ops = nmtools_array{ 0 };
         constexpr inline auto result = 10; // param value = 10 + node id
     }
@@ -153,14 +191,15 @@ NMTOOLS_TESTING_DECLARE_CASE(transform, stackify)
     }
     NMTOOLS_TESTING_DECLARE_EXPECT(case7)
     {
-        constexpr inline auto schedule = nmtools_array{ 0, 1, 3, 2, 4 };
-        constexpr inline auto flags = nmtools_array{ 0, 0, 0, 0, 0 };
-        constexpr inline auto ids = nmtools_array<int,0>{};
-        constexpr inline auto starts = nmtools_array<int,0>{};
-        constexpr inline auto ends = nmtools_array<int,0>{};
         constexpr inline auto colors = nmtools_array<int,0>{};
-        constexpr inline auto opcodes = nmtools_array{ 0, 0, 0, 0, 1, 0 };
-        constexpr inline auto operands = nmtools_array{ 0, 1, 3, 2, 0, 4 };
+        constexpr inline auto program = nmtools_array{
+            stack::instruction_t{stack::op_code::OP , 0},
+            stack::instruction_t{stack::op_code::OP , 1},
+            stack::instruction_t{stack::op_code::OP , 3},
+            stack::instruction_t{stack::op_code::OP , 2},
+            stack::instruction_t{stack::op_code::SWAP , 0},
+            stack::instruction_t{stack::op_code::OP , 4}
+        };
         constexpr inline auto ops = nmtools_array{ 0, 0, 0, 1, 2 };
         constexpr inline auto result = -9; // param value = 10 + node id
     }

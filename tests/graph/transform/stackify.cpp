@@ -94,37 +94,33 @@ namespace
         return stack.empty() ? -1 : stack.back();
     }
 
-    // the program stream must match the fixture's parallel expect arrays ;
-    // works for runtime instruction_t values and compile-time
-    // constant_instruction tuples alike (.code/.operand are shared names)
-    template <typename program_t, typename opcodes_t, typename operands_t>
-    bool program_matches(const program_t& program, const opcodes_t& opcodes, const operands_t& operands)
+    // the program stream must match the fixture's expected program ;
+    // works for runtime instruction_t streams and folded typed instruction
+    // tuples alike ( every typed instruction compares equal to the
+    // instruction_t it encodes )
+    template <typename program_t, typename expect_t>
+    bool program_matches(const program_t& program, const expect_t& expect)
     {
-        using bare_t = nmtools::remove_cvref_t<program_t>;
-        if constexpr (nmtools::meta::is_tuple_v<bare_t>) {
-            // folded form : everything is visible in the type , including
-            // the length , so a mismatch is caught without touching values
-            if constexpr (nmtools::len_v<bare_t> != nmtools::len_v<opcodes_t>) {
+        if constexpr (nmtools::is_tuple_v<program_t>) {
+            if ((nm_size_t)nmtools::len(program) != (nm_size_t)nmtools::len(expect)) {
                 return false;
-            } else {
-                constexpr bare_t tp{};
-                return nmtools::meta::template_reduce<(nm_size_t)nmtools::len_v<bare_t>>(
-                    [&](auto init, auto index){
-                        constexpr auto I = decltype(index)::value;
-                        if (!init) { return false; }
-                        using ins_t = nmtools::remove_cvref_t<decltype(nmtools::get<I>(tp))>;
-                        return ((int)ins_t::code == (int)opcodes[I])
-                            && ((nm_size_t)ins_t::operand == (nm_size_t)operands[I]);
-                    }, true);
             }
+            constexpr auto N = nmtools::len_v<program_t>;
+            return nmtools::template_reduce<N>([&](auto init, auto i){
+                auto op = nmtools::at(program,i);
+                auto exp = nmtools::at(expect,i);
+                return init && (op == exp);
+            }, true);
         } else {
-            if ((nm_size_t)nmtools::len(program) != (nm_size_t)nmtools::len(opcodes)) {
+            if ((nm_size_t)nmtools::len(program) != (nm_size_t)nmtools::len(expect)) {
                 return false;
             }
             for (nm_size_t i=0; i<(nm_size_t)nmtools::len(program); i++) {
-                auto ins = nmtools::at(program,i);
-                if ((int)ins.code != (int)nmtools::at(opcodes,i)) { return false; }
-                if ((nm_size_t)ins.operand != (nm_size_t)nmtools::at(operands,i)) { return false; }
+                auto op = nmtools::at(program,i);
+                auto exp = nmtools::at(expect,i);
+                if (!(op == exp)) {
+                    return false;
+                }
             }
             return true;
         }
@@ -139,8 +135,10 @@ SUBCASE(#case_name) \
     auto result = nmtools::functional::stackify(__VA_ARGS__); \
     REQUIRE( nmtools::has_value(result) ); \
     auto out = nmtools::unwrap(result); \
-    CHECK_MESSAGE( (program_matches(out, expect::opcodes, expect::operands)) \
-        ,"program matches expected opcodes/operands" ); \
+    CHECK( nmtools::is_program_v<decltype(out)> ); \
+    CHECK_MESSAGE( (program_matches(out, expect::program)) \
+        , "\nactual  :\n" << nmtools::stack::disassemble(out) \
+        << "expected:\n" << nmtools::stack::disassemble(expect::program) ); \
 }
 
 #define CONSTEXPR_STACKIFY_SUBCASE(case_name, ...) \
@@ -150,9 +148,11 @@ SUBCASE(#case_name) \
     using namespace args; \
     constexpr auto result = nmtools::functional::stackify(__VA_ARGS__); \
     REQUIRE( nmtools::has_value(result) ); \
-    auto out = nmtools::unwrap(result); \
-    CHECK_MESSAGE( (program_matches(out, expect::opcodes, expect::operands)) \
-        ,"program matches expected opcodes/operands" ); \
+    constexpr auto out = nmtools::unwrap(result); \
+    CHECK( nmtools::is_program_v<decltype(out)> ); \
+    CHECK_MESSAGE( (program_matches(out, expect::program)) \
+        , "\nactual  :\n" << nmtools::stack::disassemble(out) \
+        << "expected:\n" << nmtools::stack::disassemble(expect::program) ); \
 }
 
 #define STACKIFY_INVALID_SUBCASE(case_name, ...) \
