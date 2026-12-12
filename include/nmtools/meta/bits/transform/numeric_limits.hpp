@@ -59,39 +59,18 @@ namespace nmtools::meta
     };
 
     /********************************************************************* */
-    /* char : std models it as a third signed integer type , matching
-       signed char regardless of the platform default signedness          */
+    /* char : a distinct type whose signedness is platform-defined , and   */
+    /* std follows that default ( signed on x86-64 SysV , unsigned on      */
+    /* arm / riscv / ppc ) , so derive from whichever integer type char    */
+    /* actually is on this target instead of hardcoding one .              */
     /********************************************************************* */
 
     template <>
     struct numeric_limits<char>
-    {
-        static constexpr bool is_specialized = true;
-        static constexpr bool is_signed = true;
-        static constexpr bool is_integer = true;
-        static constexpr bool is_exact = true;
-        static constexpr bool is_bounded = true;
-        static constexpr bool is_modulo = false;
-        static constexpr bool is_iec559 = false;
-        static constexpr bool has_infinity = false;
-        static constexpr bool has_quiet_NaN = false;
-        static constexpr bool has_signaling_NaN = false;
-        static constexpr bool traps = false;
-        static constexpr bool tininess_before = false;
-
-        static constexpr int radix = 2;
-        static constexpr int digits = 7;
-        static constexpr int digits10 = 2;
-        static constexpr int max_digits10 = 0;
-        static constexpr int min_exponent = 0;
-        static constexpr int min_exponent10 = 0;
-        static constexpr int max_exponent = 0;
-        static constexpr int max_exponent10 = 0;
-
-        static constexpr char lowest() { return static_cast<char>(-128); }
-        static constexpr char min() { return static_cast<char>(-128); }
-        static constexpr char max() { return static_cast<char>(127); }
-    };
+        : conditional_t<(static_cast<char>(-1) < 0)
+            , numeric_limits<signed char>
+            , numeric_limits<unsigned char>
+        > {};
 
     /********************************************************************* */
     /* IEEE binary floating point                                          */
