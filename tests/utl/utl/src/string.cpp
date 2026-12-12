@@ -1,6 +1,8 @@
 #include "nmtools/utl/string.hpp"
 #include "nmtools/testing/doctest.hpp"
 
+#include <string>
+
 namespace utl = nmtools::utl;
 
 #if defined(__arm__) || defined(__thumb__)
@@ -529,20 +531,27 @@ TEST_CASE("string::to_string" * doctest::test_suite("utl"))
         CHECK( isequal );
     }
     {
-        // note: meta::numeric_limits<float>::max() returns infinity
-        auto str = utl::string::to_string(nmtools::meta::numeric_limits<float>::max());
+        auto str = utl::string::to_string(nmtools::meta::numeric_limits<float>::infinity());
         auto isequal = ( str == "inf" );
         CHECK( isequal );
     }
     {
-        // note: meta::numeric_limits<double>::max() returns infinity
-        auto str = utl::string::to_string(-nmtools::meta::numeric_limits<double>::max());
+        auto str = utl::string::to_string(-nmtools::meta::numeric_limits<double>::infinity());
         auto isequal = ( str == "-inf" );
         CHECK( isequal );
     }
     {
+        // max() is the largest finite value , not infinity : it must
+        // format as a ( huge ) number . regression for the old
+        // numeric_limits<float>::max() == +inf semantics
+        auto str = utl::string::to_string(nmtools::meta::numeric_limits<float>::max());
+        std::string s{ str.c_str() };
+        CHECK( s != "inf" );
+        CHECK( s.size() > 30 ); // huge finite number, not infinity
+    }
+    {
         // inf - inf = nan
-        auto inf = nmtools::meta::numeric_limits<float>::max();
+        auto inf = nmtools::meta::numeric_limits<float>::infinity();
         auto str = utl::string::to_string(inf - inf);
         auto isequal = ( str == "nan" );
         CHECK( isequal );
