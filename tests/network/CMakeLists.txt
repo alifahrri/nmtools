@@ -47,6 +47,8 @@ set(NETWORK_TEST_DIGRAPH_SOURCES
     src/add_edge.cpp
     src/ancestors.cpp
     src/bfs_edges.cpp
+    src/bfs_layers.cpp
+    src/multi_source_dijkstra.cpp
     src/compose.cpp
     src/contracted_edge.cpp
     src/degree.cpp
