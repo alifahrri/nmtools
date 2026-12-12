@@ -202,6 +202,25 @@ TEST_CASE("stackify(case6)" * doctest::test_suite("transform"))
     CHECK( nm::is_tuple_v<program_t> );
     CHECK_MESSAGE( true, stack::disassemble(unwrap(program)) );
 
+    // structural contract : buffer reuse must emit explicit loads , not
+    // node-applies -- three buffer nodes ( lhs , rhs , lhs again ) = three
+    // LOADs . the applies count the broadcast_ufunc adds plus one
+    // indexing() broadcast wrapper per operand ( 6 OPs ) ; under the old
+    // OP-only design the loads were indistinguishable from those applies
+    constexpr auto n_load = nm::meta::template_reduce<nm::len_v<program_t>>([](auto init, auto index){
+        constexpr auto I = decltype(index)::value;
+        using op_i = nm::remove_cvref_t<nm::at_t<program_t,I>>;
+        return init + (op_i::code == stack::op_code::LOAD ? 1 : 0);
+    }, 0);
+    constexpr auto n_op = nm::meta::template_reduce<nm::len_v<program_t>>([](auto init, auto index){
+        constexpr auto I = decltype(index)::value;
+        using op_i = nm::remove_cvref_t<nm::at_t<program_t,I>>;
+        return init + (op_i::code == stack::op_code::OP ? 1 : 0);
+    }, 0);
+    MESSAGE("instruction mix n_load=" << n_load << " n_op=" << n_op);
+    CHECK( n_load == 3 ); // every buffer push is an explicit LOAD
+    CHECK( n_op   == 6 ); // two adds + four broadcast wrappers
+
     auto inputs = fn::graph_buffers(graph);
     auto out = stack::apply(unwrap(program), inputs);
     static_assert( nm::len_v<decltype(out)> == 1 );
