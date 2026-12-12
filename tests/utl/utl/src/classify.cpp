@@ -178,6 +178,10 @@ TEST_CASE("sign is orthogonal to class")
 
 TEST_CASE("long double classes match std")
 {
+    #ifndef NMTOOLS_HAS_LONG_DOUBLE_BITOPS
+    MESSAGE("long double bit ops not available on this target"
+        " ( no integer type wide enough to hold its bits ) ; skipped");
+    #else
     using LL = nmtools::numeric_limits<long double>;
     volatile long double zero = 0.0L;
     volatile long double denorm = LL::denorm_min();
@@ -209,6 +213,7 @@ TEST_CASE("long double classes match std")
         CHECK_CLASS(nan_j1, fc::nan);
     }
     #endif // x86/m68k 80-bit extended
+    #endif // NMTOOLS_HAS_LONG_DOUBLE_BITOPS
 }
 
 TEST_CASE("float16 classes")

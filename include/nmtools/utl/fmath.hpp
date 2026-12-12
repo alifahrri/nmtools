@@ -218,6 +218,15 @@ namespace nmtools::meta
         {
             static constexpr auto value = (__LDBL_MANT_DIG__ == 53) ? 1023 : 16383;
         };
+
+        /*
+         * long double bit manipulation is usable on this target : its
+         * bits fit in an available integer type . targets without it
+         * ( e.g. riscv + gcc-9 : binary128 long double but no __int128 )
+         * must guard utl:: fpclassify / isnan / … calls on long double
+         * with this macro .
+         */
+        #define NMTOOLS_HAS_LONG_DOUBLE_BITOPS
         #endif // supported long double formats
     #endif // __LDBL_MANT_DIG__ usable
 
