@@ -87,20 +87,10 @@ namespace nmtools::utl
                 result = "nan";
                 return result;
             }
-            // handle inf
-            // note: meta::numeric_limits<num_t>::max() returns infinity for float/double
-            if constexpr (sizeof(num_t) == sizeof(float)) {
-                constexpr auto max_finite = (num_t)3.4028234663852886e38;
-                if (num > max_finite) {
-                    result = "inf";
-                    return result;
-                }
-                if (num < -max_finite) {
-                    result = "-inf";
-                    return result;
-                }
-            } else {
-                constexpr auto max_finite = (num_t)1.7976931348623157e308;
+            // handle inf : only actual infinities exceed the largest
+            // finite value , so this is equivalent to an isinf check
+            {
+                constexpr auto max_finite = meta::numeric_limits<num_t>::max();
                 if (num > max_finite) {
                     result = "inf";
                     return result;
@@ -118,7 +108,7 @@ namespace nmtools::utl
             // scaled value as integer units of 10^-6, rounded
             // fallback to integer-only when the scaled value would overflow
             auto scaled = num * scale;
-            auto use_scaled = (scaled < meta::numeric_limits<num_t>::max());
+            auto use_scaled = (scaled < meta::numeric_limits<num_t>::infinity());
             auto int_part = (num_t)0;
             auto num_frac_digits = 0;
             if (use_scaled) {

@@ -12,6 +12,9 @@ add_executable(${PROJECT_NAME} tests.cpp
     src/algorithm.cpp
     src/expected.cpp
     src/fmath.cpp
+    src/numeric_limits.cpp
+    src/classify.cpp
+    src/bit.cpp
     src/flat_map.cpp
     src/format.cpp
     src/power.cpp

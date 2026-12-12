@@ -147,8 +147,7 @@ TEST_CASE("format" * doctest::test_suite("utl"))
         std::cout << string << std::endl;
     }
     {
-        // note: meta::numeric_limits<float>::max() returns infinity
-        auto string = utl::format("hello {}", nm::meta::numeric_limits<float>::max());
+        auto string = utl::format("hello {}", nm::meta::numeric_limits<float>::infinity());
         auto expected = utl::string("hello inf");
         CHECK( string.size() == expected.size() );
         #if defined(__arm__) || defined(__riscv) || defined(__MINGW64__)
@@ -160,8 +159,7 @@ TEST_CASE("format" * doctest::test_suite("utl"))
         std::cout << string << std::endl;
     }
     {
-        // note: meta::numeric_limits<double>::max() returns infinity
-        auto string = utl::format("hello {}", -nm::meta::numeric_limits<double>::max());
+        auto string = utl::format("hello {}", -nm::meta::numeric_limits<double>::infinity());
         auto expected = utl::string("hello -inf");
         CHECK( string.size() == expected.size() );
         #if defined(__arm__) || defined(__riscv) || defined(__MINGW64__)
@@ -174,7 +172,7 @@ TEST_CASE("format" * doctest::test_suite("utl"))
     }
     {
         // inf - inf = nan
-        auto inf = nm::meta::numeric_limits<float>::max();
+        auto inf = nm::meta::numeric_limits<float>::infinity();
         auto string = utl::format("hello {}", inf - inf);
         auto expected = utl::string("hello nan");
         CHECK( string.size() == expected.size() );
@@ -350,8 +348,7 @@ TEST_CASE("format" * doctest::test_suite("utl"))
         std::cout << string << std::endl;
     }
     {
-        // note: meta::numeric_limits<float>::max() returns infinity
-        constexpr auto string = utl::format<utl::static_string>("hello {}", nm::meta::numeric_limits<float>::max());
+        constexpr auto string = utl::format<utl::static_string>("hello {}", nm::meta::numeric_limits<float>::infinity());
         auto expected = utl::static_string("hello inf");
         CHECK( string.size() == expected.size() );
         #if defined(__arm__) || defined(__riscv) || defined(__MINGW64__)

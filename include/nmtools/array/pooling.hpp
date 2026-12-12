@@ -444,7 +444,7 @@ namespace nmtools::view
             auto n_padding = index::poolnd_normalize_arg(nd,padding);
             auto src_shape = shape<true>(array);
             auto pad       = index::pool_padding(src_shape,n_padding);
-            auto padded    = view::pad3(array,pad,meta::numeric_limits<T>::min());
+            auto padded    = view::pad3(array,pad,meta::numeric_limits<T>::lowest());
             return view::max_poolnd(nd,padded,n_kernel_size,stride,None,dilation,ceil_mode);
         } else {
             auto axis = [](){
@@ -466,7 +466,7 @@ namespace nmtools::view
                 using T = meta::get_element_type_t<array_t>;
 
                 auto pad_width = index::pool_pad(src_shape,n_kernel_size,n_stride,dilation);
-                auto padded    = view::pad(array,pad_width,meta::numeric_limits<T>::min());
+                auto padded    = view::pad(array,pad_width,meta::numeric_limits<T>::lowest());
                 auto tiled     = view::sliding_window(padded,n_kernel_size,axis,n_stride,dilation);
                 auto reduced   = view::reduce_maximum(tiled,axis);
                 return reduced;
@@ -551,7 +551,7 @@ namespace nmtools::view
             using T = meta::get_element_type_t<array_t>;
             auto src_shape = shape<true>(array);
             auto pad       = index::pool_padding(src_shape,padding);
-            auto padded    = view::pad3(array,pad,meta::numeric_limits<T>::min());
+            auto padded    = view::pad3(array,pad,meta::numeric_limits<T>::lowest());
             return view::avg_pool2d(padded,kernel_size,stride,None,dilation,ceil_mode);
         } else {
             auto axis = nmtools_tuple{meta::ct_v<-2>,meta::ct_v<-1>};

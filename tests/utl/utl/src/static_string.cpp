@@ -893,8 +893,7 @@ TEST_CASE("static_string::to_string" * doctest::test_suite("utl"))
         #endif
     }
     {
-        // note: meta::numeric_limits<float>::max() returns infinity
-        auto str = utl::to_string(nmtools::meta::numeric_limits<float>::max());
+        auto str = utl::to_string(nmtools::meta::numeric_limits<float>::infinity());
         #if !DISABLE_CHECK
         {
             auto isequal = ( str == "inf" );
@@ -903,8 +902,7 @@ TEST_CASE("static_string::to_string" * doctest::test_suite("utl"))
         #endif
     }
     {
-        // note: meta::numeric_limits<double>::max() returns infinity
-        auto str = utl::to_string(-nmtools::meta::numeric_limits<double>::max());
+        auto str = utl::to_string(-nmtools::meta::numeric_limits<double>::infinity());
         #if !DISABLE_CHECK
         {
             auto isequal = ( str == "-inf" );
@@ -914,7 +912,7 @@ TEST_CASE("static_string::to_string" * doctest::test_suite("utl"))
     }
     {
         // inf - inf = nan
-        auto inf = nmtools::meta::numeric_limits<float>::max();
+        auto inf = nmtools::meta::numeric_limits<float>::infinity();
         auto str = utl::to_string(inf - inf);
         #if !DISABLE_CHECK
         {
