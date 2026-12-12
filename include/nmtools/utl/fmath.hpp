@@ -543,7 +543,10 @@ namespace nmtools::utl
         } else if (!utl::isnormal(num)) {
             int32_t m_exp = {};
             auto p = mantissa_shift;
-            auto m = frexp(num * utl::pow(T{2},p), &m_exp);
+            // cast back to T : on types narrower than int ( e.g. __fp16 )
+            // the multiply promotes to float , which would otherwise make
+            // this recursion deduce a different auto return type .
+            auto m = frexp(static_cast<T>(num * utl::pow(T{2},p)), &m_exp);
             if (exp) {
                 *exp = m_exp - p;
             }
@@ -586,7 +589,9 @@ namespace nmtools::utl
         } else if (utl::isnan(x)) {
             return x;
         } else if (!utl::isnormal(x)) {
-            return ldexp(x * pow(T{2},mantissa_shift), exp-mantissa_shift);
+            // cast back to T : narrow types promote to float in the
+            // multiply , breaking auto return deduction ( see frexp ) .
+            return ldexp(static_cast<T>(x * pow(T{2},mantissa_shift)), exp-mantissa_shift);
         }
 
         using uint_t = get_uint_t<W>;
