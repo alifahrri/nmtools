@@ -303,7 +303,7 @@ namespace nmtools::functional
                     using operand_t = typename type_i::operand_type;
                     auto node = at(digraph.node_attributes,operand_t{});
                     if constexpr (is_buffer_node_v<decltype(node)>) {
-                        return utility::tuple_append(init,stack::op_t{stack::tag::load_t{},operand_t{}});
+                        return utility::tuple_append(init,stack::load_t{operand_t{}});
                     } else {
                         return utility::tuple_append(init,stack::op_t{node.functor,operand_t{}});
                     }

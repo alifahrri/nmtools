@@ -43,6 +43,11 @@ nmtools::meta::template_reduce<nmtools::len(result)>([&](auto init, auto index){
         using op_t = nmtools::stack::tee_t<operand_t>; \
         using type = nmtools::meta::append_type_t<init_t,op_t>; \
         return nmtools::meta::as_value_v<type>; \
+    } else if constexpr (instruction.code == nmtools::stack::op_code::LOAD) { \
+        using operand_t = nmtools::meta::ct<instruction.operand>; \
+        using op_t = nmtools::stack::load_t<operand_t>; \
+        using type = nmtools::meta::append_type_t<init_t,op_t>; \
+        return nmtools::meta::as_value_v<type>; \
     } else { \
         /* DUP/DROP/OVER/ROT : no typed form yet */ \
         return init; \
@@ -78,7 +83,13 @@ namespace nmtools::stack
         // STORE-then-GET of the same slot : write-through, value stays
         GET = 6,
         STORE = 7,
-        TEE = 8
+        TEE = 8,
+
+        // load : push a copy of input buffer `operand` onto the stack .
+        // distinct from OP whose operand names a graph node : LOAD needs
+        // no functor and pops nothing , so the two must never share an
+        // opcode ( see also takes_input )
+        LOAD = 9
     };
 
     // OP is the only instruction whose operand names a graph node
@@ -91,6 +102,12 @@ namespace nmtools::stack
     constexpr bool takes_slot(op_code o) noexcept
     {
         return o == op_code::GET || o == op_code::STORE || o == op_code::TEE;
+    }
+
+    // LOAD names an input buffer with its operand ( not a node , not a slot )
+    constexpr bool takes_input(op_code o) noexcept
+    {
+        return o == op_code::LOAD;
     }
 
     // pure shuffles never touch slots or nodes
@@ -334,20 +351,67 @@ namespace nmtools::stack
     template <typename operand_t>
     tee_t(const operand_t&) -> tee_t<operand_t>;
 
-    namespace tag
+    // load : push a copy of input buffer `operand` , inputs stay intact .
+    // the explicit counterpart of OP : same "put a value on the stack"
+    // effect , but the operand indexes the input tuple instead of naming
+    // a graph node , nothing is popped and no functor is involved .
+    template <typename operand_t>
+    struct load_t : detail::typed_instruction_t
     {
-        // specific tag for load
-        struct load_t {};
-    }
+        // TODO: check operand is constant index
 
-    // load or apply
+        static constexpr op_code code = op_code::LOAD;
+
+        operand_t operand = {};
+
+        constexpr load_t() {}
+        constexpr load_t(operand_t) {}
+
+        template <typename stack_t, typename slots_t, typename inputs_t>
+        constexpr auto operator()(const stack_t& stack, const slots_t& slots, const inputs_t& inputs) const noexcept
+        {
+            constexpr auto NINPUT = (nm_size_t)len_v<inputs_t>;
+            constexpr auto K      = (nm_size_t)operand_t::value;
+            // inputs hold the buffers to push ; they are pushed as owned
+            // values , never as alias views : the state tuple is copied
+            // through every reduce step , so any pointer into it ( which
+            // is what view::alias stores ) dangles before apply returns
+            static_assert( K < NINPUT
+                , "LOAD input index out of range" );
+            auto new_stack = append_operands(stack, at(inputs,operand));
+            return nmtools_tuple{new_stack,slots,inputs};
+        }
+
+        template <typename tuple_t>
+        constexpr auto operator()(const tuple_t& tp) const noexcept
+        {
+            // assume tp is tuple of len_v 3
+
+            auto [stack,slots,inputs] = tp;
+            return (*this)(stack,slots,inputs);
+        }
+
+        template <typename other_operand_t>
+        constexpr auto operator==([[maybe_unused]] const load_t<other_operand_t> other) const noexcept
+        {
+            return operand_t::value == other_operand_t::value;
+        }
+
+        constexpr inline auto operator==(const instruction_t& other) const noexcept
+        {
+            return (other.code == op_code::LOAD) && (other.operand == operand_t::value);
+        }
+    };
+
+    template <typename operand_t>
+    load_t(const operand_t&) -> load_t<operand_t>;
+
+    // apply : pop the functor's arity in values , push the result
     template <typename fun_t, typename operand_t>
     struct op_t : detail::typed_instruction_t
     {
         // TODO: check operand is constant index
 
-        // TODO: op_t<tag::load_t,...> deserves its own LOAD opcode in the
-        // runtime dialect ; until then every op_t reports OP
         static constexpr op_code code = op_code::OP;
 
         using fun_type = fun_t;
@@ -367,38 +431,29 @@ namespace nmtools::stack
         constexpr auto operator()(const stack_t& stack, const slots_t& slots, const inputs_t& inputs) const noexcept
         {
             static_assert( !is_none_v<fun_t> );
-            // inputs hold the buffers to push ; they are pushed as owned
-            // values , never as alias views : the state tuple is copied
-            // through every reduce step , so any pointer into it ( which
-            // is what view::alias stores ) dangles before apply returns
-            if constexpr (is_same_v<fun_t,tag::load_t>) {
-                auto new_stack = append_operands(stack, at(inputs,operand));
-                return nmtools_tuple{new_stack,slots,inputs};
-            } else {
-                constexpr auto N   = (nm_size_t)fun_t::arity;
-                constexpr auto LEN = (nm_size_t)len_v<stack_t>;
-                static_assert( LEN >= N
-                    , "functor requires its arity in values on the stack" );
-                auto operands  = utility::tuple_slice(stack,ct_v<LEN-N>);
-                auto rest      = utility::tuple_slice(stack,None,ct_v<LEN-N>);
-                // ufunc-style functors report shape errors through an
-                // optional ; unwrap keeps every stack element a bare view
-                // TODO : propagate failure once the interpreter grows an
-                // error channel instead of panicking on unwrap
-                auto result = [&](auto&& r){
-                    if constexpr (is_maybe_v<remove_cvref_t<decltype(r)>>) {
-                        return unwrap(r);
-                    } else {
-                        return (r);
-                    }
-                }(functional::apply_function(f,operands));
-                // note : no is_view_v assertion here . with owned values
-                // on the stack ( see load branch ) a functor may return
-                // an eagerly computed value just as well as a lazy view ;
-                // both are self-contained and can be pushed back
-                auto new_stack = append_operands(rest,result);
-                return nmtools_tuple{new_stack,slots,inputs};
-            }
+            constexpr auto N   = (nm_size_t)fun_t::arity;
+            constexpr auto LEN = (nm_size_t)len_v<stack_t>;
+            static_assert( LEN >= N
+                , "functor requires its arity in values on the stack" );
+            auto operands  = utility::tuple_slice(stack,ct_v<LEN-N>);
+            auto rest      = utility::tuple_slice(stack,None,ct_v<LEN-N>);
+            // ufunc-style functors report shape errors through an
+            // optional ; unwrap keeps every stack element a bare view
+            // TODO : propagate failure once the interpreter grows an
+            // error channel instead of panicking on unwrap
+            auto result = [&](auto&& r){
+                if constexpr (is_maybe_v<remove_cvref_t<decltype(r)>>) {
+                    return unwrap(r);
+                } else {
+                    return (r);
+                }
+            }(functional::apply_function(f,operands));
+            // note : no is_view_v assertion here . with owned values on
+            // the stack ( see load_t ) a functor may return an eagerly
+            // computed value just as well as a lazy view ; both are
+            // self-contained and can be pushed back
+            auto new_stack = append_operands(rest,result);
+            return nmtools_tuple{new_stack,slots,inputs};
         }
 
         template <typename tuple_t>
@@ -428,9 +483,6 @@ namespace nmtools::stack
 
     template <typename fun_t, typename operand_t>
     op_t(const fun_t&, const operand_t&) -> op_t<fun_t,operand_t>;
-
-    template <typename operand_t>
-    using load_t = op_t<tag::load_t,operand_t>;
 
     template <typename program_t, typename inputs_t
         , enable_if_t<is_program_v<program_t> && is_tuple_v<program_t>
@@ -491,7 +543,14 @@ namespace nmtools::meta
         static constexpr auto value = stack::instruction_t{stack::op_code::TEE,operand_t::value};
     };
 
-    // TODO: propagate fun_t to the runtime instruction
+    template <typename operand_t>
+    struct to_value<stack::load_t<operand_t>>
+    {
+        static constexpr auto value = stack::instruction_t{stack::op_code::LOAD,operand_t::value};
+    };
+
+    // TODO: propagate fun_t to the runtime instruction ; LOAD already has
+    // its own opcode , so only the apply case stays ambiguous
     template <typename fun_t, typename operand_t>
     struct to_value<stack::op_t<fun_t,operand_t>>
     {
@@ -541,14 +600,18 @@ namespace nmtools::stack
         return str;
     }
 
+    template <typename operand_t>
+    auto disassembled(const load_t<operand_t>& op)
+    {
+        auto str = nmtools_string("LOAD ");
+        str += utils::to_string(op.operand);
+        return str;
+    }
+
     template <typename fun_t, typename operand_t>
     auto disassembled(const op_t<fun_t,operand_t>& op)
     {
-        if constexpr (is_same_v<fun_t,tag::load_t>) {
-            auto str = nmtools_string("LOAD ");
-            str += utils::to_string(op.operand);
-            return str;
-        } else if constexpr (is_same_v<fun_t,none_t>) {
+        if constexpr (is_same_v<fun_t,none_t>) {
             // none_t maybe from emit stack without graph attribute
             auto str = nmtools_string("OP ");
             str += utils::to_string(op.operand);
@@ -570,6 +633,7 @@ namespace nmtools::stack
             case op_code::GET : return "GET";
             case op_code::STORE : return "STORE";
             case op_code::TEE : return "TEE";
+            case op_code::LOAD : return "LOAD";
         }
         return "UNKNOWN";
     }
