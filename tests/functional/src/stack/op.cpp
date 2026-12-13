@@ -379,7 +379,8 @@ TEST_CASE("op(case11)" * doctest::test_suite("stack::op"))
 {
     // to_value lowers every typed instruction to its runtime twin : opcode
     // plus operand . the functor of an op_t is dropped ( instruction_t has
-    // no room for it ) , so loads and applies both land on OP
+    // no room for it ) ; loads keep their own LOAD opcode , so the lowering
+    // never collides with applies on OP anymore
 
     {
         auto op = stack::store_t{0_ct};
@@ -446,7 +447,7 @@ TEST_CASE("op(case11)" * doctest::test_suite("stack::op"))
 
         static_assert( nm::is_instruction_v<decltype(v_op)> );
         CHECK( op == v_op );
-        CHECK( v_op.code == stack::op_code::OP ); // loads land on OP too
+        CHECK( v_op.code == stack::op_code::LOAD ); // explicit LOAD , not OP
         CHECK( v_op.operand == 4 );
     }
 
@@ -455,6 +456,9 @@ TEST_CASE("op(case11)" * doctest::test_suite("stack::op"))
     // instruction carrying a different opcode
     CHECK(!( stack::store_t{1_ct} == nm::to_value_v<stack::store_t<nm::ct<2>>> ));
     CHECK(!( stack::get_t{0_ct} == nm::to_value_v<stack::store_t<nm::ct<0>>> ));
+    // ... and an explicit load never equals the apply sharing its operand
+    CHECK(!( nm::to_value_v<stack::load_t<nm::ct<4>>> == stack::instruction_t{stack::op_code::OP,4} ));
+    CHECK(( nm::to_value_v<stack::load_t<nm::ct<4>>> == stack::instruction_t{stack::op_code::LOAD,4} ));
 }
 
 TEST_CASE("op(case12)" * doctest::test_suite("stack::op"))
@@ -481,6 +485,9 @@ TEST_CASE("op(case12)" * doctest::test_suite("stack::op"))
             // for now, re-read fun_t from original program
             using fun_t = typename nm::at_t<decltype(program),I>::fun_type;
             return nm::utility::tuple_append(init,stack::op_t<fun_t,nm::ct<operand>>{});
+        } else if constexpr (v_op.code == stack::op_code::LOAD) {
+            constexpr auto operand = v_op.operand;
+            return nm::utility::tuple_append(init,stack::load_t<nm::ct<operand>>{});
         } else if constexpr (v_op.code == stack::op_code::SWAP) {
             return nm::utility::tuple_append(init,stack::swap);
         }
@@ -499,8 +506,8 @@ TEST_CASE("op(case13)" * doctest::test_suite("stack::op"))
     // applies and loads all lower to their runtime instruction , and the
     // lowered program disassembles like the hand-written runtime stream
     auto program = nmtools_tuple{
-        stack::load_t<nm::ct<0>>{} ,   // OP 0
-        stack::load_t<nm::ct<1>>{} ,   // OP 1
+        stack::load_t<nm::ct<0>>{} ,   // LOAD 0
+        stack::load_t<nm::ct<1>>{} ,   // LOAD 1
         stack::op_t{fn::add,2_ct} ,    // OP 2
         stack::store_t{0_ct} ,         // STORE 0
         stack::get_t{0_ct} ,           // GET 0
@@ -515,6 +522,13 @@ TEST_CASE("op(case13)" * doctest::test_suite("stack::op"))
 
     // pin down one lowered instruction per op kind ; the element-wise
     // equality loop below covers the rest
+    {
+        constexpr auto v_op = nm::at(v_program,0_ct);
+        static_assert( nm::is_instruction_v<nm::remove_cvref_t<decltype(v_op)>> );
+        CHECK( v_op.code == stack::op_code::LOAD ); // loads keep LOAD
+        CHECK( v_op.operand == 0 );
+    }
+
     {
         constexpr auto v_op = nm::at(v_program,2_ct);
         static_assert( nm::is_instruction_v<nm::remove_cvref_t<decltype(v_op)>> );
@@ -556,8 +570,8 @@ TEST_CASE("op(case13)" * doctest::test_suite("stack::op"))
     auto str = stack::disassemble(v_program);
     MESSAGE("\n" << str);
     CHECK( str ==
-        "0 OP 0\n"
-        "1 OP 1\n"
+        "0 LOAD 0\n"
+        "1 LOAD 1\n"
         "2 OP 2\n"
         "3 STORE 0\n"
         "4 GET 0\n"
@@ -606,6 +620,8 @@ TEST_CASE("op(case14)" * doctest::test_suite("stack::op"))
             return nm::utility::tuple_append(init,stack::get_t<nm::ct<operand>>{});
         } else if constexpr (v_op.code == stack::op_code::TEE) {
             return nm::utility::tuple_append(init,stack::tee_t<nm::ct<operand>>{});
+        } else if constexpr (v_op.code == stack::op_code::LOAD) {
+            return nm::utility::tuple_append(init,stack::load_t<nm::ct<operand>>{});
         } else if constexpr (v_op.code == stack::op_code::SWAP) {
             return nm::utility::tuple_append(init,stack::swap);
         }
@@ -706,4 +722,69 @@ TEST_CASE("op(case16)" * doctest::test_suite("stack::op"))
 
     auto expected = nmtools::subtract(z, nmtools::add(x,y));
     NMTOOLS_ASSERT_EQUAL( (stack_at(stack_v,0_ct)), expected );
+}
+TEST_CASE("op(case17)" * doctest::test_suite("stack::op"))
+{
+    // explicit LOAD separates load and apply at the opcode level : the
+    // same operand names an input under LOAD and a graph node under OP ,
+    // so the two instructions must never share an opcode nor compare
+    // equal against each other 's runtime twin
+    using add_t = nm::remove_cvref_t<decltype(fn::add)>;
+
+    static_assert( stack::load_t<nm::ct<2>>::code == stack::op_code::LOAD );
+    static_assert( stack::op_t<add_t,nm::ct<2>>::code == stack::op_code::OP );
+    static_assert( stack::load_t<nm::ct<2>>::code != stack::op_t<add_t,nm::ct<2>>::code );
+
+    // operand-domain predicates : LOAD names an input , nothing else
+    static_assert(  stack::takes_input(stack::op_code::LOAD) );
+    static_assert( !stack::takes_node (stack::op_code::LOAD) );
+    static_assert( !stack::takes_slot (stack::op_code::LOAD) );
+    static_assert( !stack::is_shuffle (stack::op_code::LOAD) );
+    static_assert(  stack::takes_node (stack::op_code::OP) && !stack::takes_input(stack::op_code::OP) );
+
+    // runtime-twin equality across all four code/operand combinations
+    CHECK(( stack::load_t<nm::ct<2>>{} == stack::instruction_t{stack::op_code::LOAD,2} ));
+    CHECK(!( stack::load_t<nm::ct<2>>{} == stack::instruction_t{stack::op_code::LOAD,3} ));
+    CHECK(!( stack::load_t<nm::ct<2>>{} == stack::instruction_t{stack::op_code::OP ,2} ));
+    CHECK(!( stack::load_t<nm::ct<2>>{} == stack::load_t<nm::ct<3>>{} ));
+
+    #ifdef NMTOOLS_HAS_STRING
+    CHECK( nmtools_string(stack::mnemonic(stack::op_code::LOAD)) == nmtools_string("LOAD") );
+    #endif
+}
+
+TEST_CASE("op(case18)" * doctest::test_suite("stack::op"))
+{
+    // explicit LOAD is decodable by the value -> type encoding without a
+    // node table : OP still needs one to recover fun_t ( none_t stub ) ,
+    // LOAD lowers straight to load_t
+    constexpr auto result = nmtools_array{
+        stack::instruction_t{stack::op_code::LOAD,0} ,
+        stack::instruction_t{stack::op_code::LOAD,1} ,
+        stack::instruction_t{stack::op_code::SWAP ,0}
+    };
+    constexpr auto encoded = nmtools_encode_program_vtype(result);
+    // the macro yields a type-level as_value ; unwrap it to the tuple type
+    using program_t = nm::type_t<decltype(encoded)>;
+
+    static_assert( nm::is_program_v<program_t> );
+    static_assert( nm::len_v<program_t> == 3 );
+    static_assert( nm::is_same_v< nm::at_t<program_t,0>, stack::load_t<nm::ct<0>> > );
+    static_assert( nm::is_same_v< nm::at_t<program_t,1>, stack::load_t<nm::ct<1>> > );
+
+    // and an encoded program of default-constructed instructions executes :
+    // both buffers reach the stack , then SWAP exchanges them
+    auto a = nmtools_array{1,2,3,4};
+    auto b = nmtools_array{5,6,7,8};
+
+    using a_t = decltype(a);
+    using b_t = decltype(b);
+    auto inputs = nmtools_tuple<const a_t&,const b_t&>{a,b};
+
+    constexpr program_t program{};
+    auto stack_v = stack::apply(program,inputs);
+
+    CHECK( nm::len(stack_v) == 2 );
+    NMTOOLS_ASSERT_EQUAL( (stack_at(stack_v,0_ct)), b );
+    NMTOOLS_ASSERT_EQUAL( (stack_at(stack_v,1_ct)), a );
 }
